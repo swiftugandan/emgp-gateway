@@ -43,3 +43,9 @@ Identity reasons (`missing_token`, `invalid_token`, `insufficient_scope`) are ad
 <!-- owner: C -->
 
 Extension reasons (`task_not_owned`, `cursor_not_owned`, `invalid_cursor`, `unsafe_resource_uri`) are added by workstream C.
+
+<!-- owner: D -->
+
+## audit_unavailable
+
+HTTP 503, JSON-RPC `-32603`. The audit sink could not record the request and `audit.on_failure` is `fail_closed`. The gateway does not return the original result. Retryable. Check `audit.sink` and `audit.path`.
