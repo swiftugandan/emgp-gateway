@@ -38,7 +38,8 @@ def local_imports(d):
             out.append(imp)
     return out
 
-# Feature packages must not import each other.
+# Feature packages must not import each other, except jwt -> jwks
+# (the authenticator looks up keys by kid; it never tries a second key).
 features = [
     mod + "/internal/protocol",
     mod + "/internal/identity/jwt",
@@ -52,13 +53,16 @@ features = [
     mod + "/internal/ext/apps",
 ]
 feat_set = set(features)
+allowed_feature_imports = {
+    mod + "/internal/identity/jwt": {mod + "/internal/identity/jwks"},
+}
 failed = False
 for p in features:
     d = pkgs.get(p)
     if not d:
         continue
     for imp in local_imports(d):
-        if imp in feat_set and imp != p:
+        if imp in feat_set and imp != p and imp not in allowed_feature_imports.get(p, ()):
             print(f"check-imports: feature {p} imports {imp}", file=sys.stderr)
             failed = True
 

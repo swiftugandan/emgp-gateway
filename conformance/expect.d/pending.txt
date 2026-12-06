@@ -1,20 +1,6 @@
 # Runnable IDs not yet owned by a merged workstream. FAIL or SKIP here is allowed.
 # Workstream A
 CORE-03	A two-replica harness
-# Workstream B
-AUTHZ-01	B anonymous protected tool
-AUTHN-08	B RFC 9728 metadata
-AUTHN-01	B valid token, no bearer passthrough
-AUTHN-02	B expired token
-AUTHN-03	B untrusted issuer
-AUTHN-04	B wrong audience
-AUTHN-05	B insufficient scope
-AUTHN-06	B invalid signature
-AUTHN-07	B unknown kid
-AUTHZ-CC-01	B client credentials accepted
-AUTHZ-EMA-01	B EMA exchange accepted
-AUTHZ-EMA-03	B raw ID-JAG rejected
 # Workstream C
 TASK-02	C cross-principal task isolation
 EVENT-02	C cross-principal event cursor
-SKILL-02	C skill path traversal

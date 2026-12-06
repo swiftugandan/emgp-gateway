@@ -92,4 +92,4 @@ Responses that no hook inspects are streamed. SSE is flushed as it arrives. Bodi
 
 The acceptance gate is the vendored EMGP suite v0.3.0. After F0, 13 tests PASS and 24 runnable IDs stay pending for workstreams A–C. 14 planned tests stay SKIP. This is not a certification.
 
-See [contract.md](contract.md) for signatures, [config.md](config.md) for the schema, and [adr/](adr/) for decisions.
+See [contract.md](contract.md) for signatures, [config.md](config.md) for the schema, [extensions.md](extensions.md) for tasks, skills, events and MCP Apps, and [adr/](adr/) for decisions.

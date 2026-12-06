@@ -15,6 +15,9 @@ func TestCoreConstructors(t *testing.T) {
 		gwerr.UpstreamTimeout(errors.New("x")),
 		gwerr.UpstreamResponseTooLarge(),
 		gwerr.Internal(nil),
+		gwerr.MissingToken("http://127.0.0.1:8080/.well-known/oauth-protected-resource/mcp"),
+		gwerr.InvalidToken("token is expired", "http://127.0.0.1:8080/.well-known/oauth-protected-resource/mcp"),
+		gwerr.InsufficientScope([]string{"mcp:read"}, "http://127.0.0.1:8080/.well-known/oauth-protected-resource/mcp"),
 	}
 	for _, e := range cases {
 		if e.Reason == "" || e.Error() == "" || e.DocsURL() == "" {
