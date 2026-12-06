@@ -39,6 +39,8 @@ type Chain struct {
 	gatewayVersion string
 	requests       telemetry.Counter
 	duration       telemetry.Histogram
+	upstream       telemetry.Histogram
+	auditFailures  telemetry.Counter
 }
 
 func NewChain(opts ChainOptions) (*Chain, error) {
@@ -91,6 +93,8 @@ func NewChain(opts ChainOptions) (*Chain, error) {
 	}
 	c.requests = metrics.Counter("emgp_requests_total", "MCP requests handled", "route", "method", "outcome", "reason")
 	c.duration = metrics.Histogram("emgp_request_duration_seconds", "MCP request duration", nil, "route", "method")
+	c.upstream = metrics.Histogram("emgp_upstream_duration_seconds", "Upstream forward duration in seconds", nil, "route")
+	c.auditFailures = metrics.Counter("emgp_audit_write_failures_total", "Audit sink write failures")
 	return c, nil
 }
 
@@ -109,8 +113,16 @@ func (c *Chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ex.Route = route
 	}
 
+	if tp := r.Header.Get("traceparent"); telemetry.ValidTraceparent(tp) {
+		ctx = telemetry.WithTraceparent(ctx, tp)
+	}
 	ctx, span := c.tracer.Start(ctx, "pipeline")
 	defer func() { span.End(nil) }()
+	if ex.TraceID == "" {
+		if tp, ok := telemetry.TraceparentFromContext(ctx); ok {
+			ex.TraceID = traceIDFromHeader(tp)
+		}
+	}
 
 	if r.Method != http.MethodPost {
 		ge := gwerr.InvalidRequest("method not allowed", "POST JSON-RPC to this path.")
@@ -170,7 +182,9 @@ func (c *Chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	fwdStart := time.Now()
 	resp, err := c.forwarder.Forward(ctx, ex, buffer)
+	c.observeUpstream(ex, fwdStart)
 	if err != nil {
 		c.finish(ctx, w, ex, start, err, "forwarder", reasonOf(err))
 		return
@@ -307,6 +321,9 @@ func (c *Chain) emitAudit(ctx context.Context, ex *Exchange, start time.Time, ou
 	}
 	if err := c.audit.Write(ctx, ev); err != nil {
 		c.logger.Error("audit write failed", "err", err, "request_id", ex.RequestID)
+		if c.auditFailures != nil {
+			c.auditFailures.Add(1)
+		}
 		return err
 	}
 	return nil
@@ -326,6 +343,17 @@ func (c *Chain) observe(ex *Exchange, outcome, reason string, start time.Time) {
 	if c.duration != nil {
 		c.duration.Observe(time.Since(start).Seconds(), routeID, method)
 	}
+}
+
+func (c *Chain) observeUpstream(ex *Exchange, start time.Time) {
+	if c.upstream == nil {
+		return
+	}
+	routeID := ""
+	if ex != nil && ex.Route != nil {
+		routeID = ex.Route.ID
+	}
+	c.upstream.Observe(time.Since(start).Seconds(), routeID)
 }
 
 type routeCtxKey struct{}
@@ -348,7 +376,13 @@ func newRequestID() string {
 }
 
 func traceIDFrom(r *http.Request) string {
-	tp := r.Header.Get("traceparent")
+	if r == nil {
+		return ""
+	}
+	return traceIDFromHeader(r.Header.Get("traceparent"))
+}
+
+func traceIDFromHeader(tp string) string {
 	if tp == "" {
 		return ""
 	}

@@ -101,4 +101,16 @@ Every sink also keeps a ring of the last 1024 sanitized events. `Reader.Recent` 
 
 `emgp-gateway status -c FILE` prints a table of those values. Colour is for a TTY only; `--json` is never coloured. When the admin listener answers `GET /admin/v1/status`, the table is live. Otherwise it is the config file and marked not live. JWKS fetch times are not invented. `emgp-gateway doctor -c FILE` prints PASS/FAIL/SKIP lines (config, addresses, upstream TCP, audit path, admin `/healthz` and `/readyz` when reachable) and exits 1 if any check fails.
 
-`telemetry`, `log`, and the admin listener token and TLS are unchanged here. Non-loopback admin still needs `admin.token_env` and TLS.
+`telemetry.metrics` is a bool, default false. When true, admin `/metrics` serves a Prometheus text registry (stdlib, no client library). These families are present at zero before any traffic:
+
+- `emgp_requests_total{route,method,outcome,reason}`
+- `emgp_request_duration_seconds` (histogram, labels `route` and `method`)
+- `emgp_upstream_duration_seconds{route}`
+- `emgp_jwks_refresh_total{issuer,result}`
+- `emgp_audit_write_failures_total`
+
+When false, observations are dropped and `/metrics` stays empty.
+
+`telemetry.tracing` defaults to `w3c`. That mode forwards a valid inbound `traceparent` (`00-{32 hex}-{16 hex}-{flags}`) unchanged and generates one in that form when the header is missing or invalid. Any other value disables propagation.
+
+Non-loopback admin still needs `admin.token_env` and TLS.
