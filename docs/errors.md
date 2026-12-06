@@ -38,7 +38,17 @@ Protocol reasons (`header_missing`, `header_mismatch`, `unsupported_protocol_ver
 
 <!-- owner: B -->
 
-Identity reasons (`missing_token`, `invalid_token`, `insufficient_scope`) are added by workstream B.
+## missing_token
+
+HTTP 401, JSON-RPC `-32001`. No `Authorization: Bearer` header. `WWW-Authenticate` is `Bearer resource_metadata="<url>"`. Nothing is sent upstream.
+
+## invalid_token
+
+HTTP 401, JSON-RPC `-32001`. The bearer token failed JWT validation (malformed, wrong `typ`, untrusted `iss`, wrong `aud`, expired, unknown `kid`, bad signature). `WWW-Authenticate` includes `error="invalid_token"` and `resource_metadata`. Nothing is sent upstream.
+
+## insufficient_scope
+
+HTTP 403, JSON-RPC `-32003`. The principal is authenticated but lacks a required scope. `WWW-Authenticate` includes `error="insufficient_scope"` and `scope`. `error.data.required_scopes` lists the scopes. Nothing is sent upstream.
 
 <!-- owner: C -->
 

@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"math/big"
 	"os"
 	"testing"
 	"time"
@@ -44,6 +45,15 @@ func b64(b []byte) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+func rsaJWK(kid string) map[string]any {
+	pub := &rsaKey.PublicKey
+	return map[string]any{
+		"kty": "RSA", "use": "sig", "alg": "RS256", "kid": kid,
+		"n": b64(pub.N.Bytes()),
+		"e": b64(big.NewInt(int64(pub.E)).Bytes()),
+	}
+}
+
 func defaultClaims(now time.Time) map[string]any {
 	return map[string]any{
 		"iss":            iss,
@@ -60,7 +70,16 @@ func defaultClaims(now time.Time) map[string]any {
 
 func signRS(t *testing.T, kid, typ string, claims map[string]any) string {
 	t.Helper()
-	return sign(t, map[string]any{"alg": "RS256", "typ": typ, "kid": kid}, claims, func(input []byte) []byte {
+	hdr := map[string]any{"alg": "RS256", "typ": typ}
+	if kid != "" {
+		hdr["kid"] = kid
+	}
+	return signRSHeader(t, hdr, claims)
+}
+
+func signRSHeader(t *testing.T, hdr, claims map[string]any) string {
+	t.Helper()
+	return sign(t, hdr, claims, func(input []byte) []byte {
 		digest := sha256.Sum256(input)
 		sig, err := rsa.SignPKCS1v15(rand.Reader, rsaKey, crypto.SHA256, digest[:])
 		if err != nil {
