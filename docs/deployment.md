@@ -17,7 +17,7 @@ make build
 
 `validate` prints every config problem with its JSON path and a hint, then exits 1. It does not need the named environment variables to be set. It does reject an inline `"value"`.
 
-`doctor` exits 1 if any check fails. Upstream reachability is a TCP dial. It never POSTs to `/mcp`.
+`doctor` exits 1 if any check fails. Upstream reachability is a TCP dial, the same class of check as `/readyz`. It never POSTs to `/mcp`. `doctor -c examples/gateway.json` fails when nothing is listening on that file's upstream URL.
 
 `serve` loads the file, then listens. SIGTERM and SIGINT turn readiness off, drain in-flight requests, and exit within `limits.shutdown_grace`. SIGHUP loads, validates, then swaps the snapshot. A bad file keeps the last known good config. `POST /admin/v1/reload` does the same reload.
 

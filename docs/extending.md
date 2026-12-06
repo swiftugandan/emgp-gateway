@@ -86,6 +86,9 @@ Inbound `Authorization`, `Cookie` and `Proxy-Authorization` are already stripped
 
 ```go
 func (s *staticSource) Apply(_ context.Context, out *http.Request, _ *identity.Principal) error {
+	if out == nil {
+		return fmt.Errorf("upstreamcred: nil request")
+	}
 	v, err := secretValue(s.valueEnv, s.valueFile)
 	if err != nil {
 		return err
