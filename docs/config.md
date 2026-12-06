@@ -77,4 +77,6 @@ Every sink also keeps a ring of the last 1024 sanitized events. `Reader.Recent` 
 
 `GET /admin/v1/status` lists each route's enabled extensions and `auth.issuers` from `auth.authorization_servers`. `jwks_fetched_at` and `key_ids` stay empty until JWKS is fetched.
 
+`emgp-gateway status -c FILE` prints a table of those values. Colour is for a TTY only; `--json` is never coloured. When the admin listener answers `GET /admin/v1/status`, the table is live. Otherwise it is the config file and marked not live. JWKS fetch times are not invented. `emgp-gateway doctor -c FILE` prints PASS/FAIL/SKIP lines (config, addresses, upstream TCP, audit path, admin `/healthz` and `/readyz` when reachable) and exits 1 if any check fails.
+
 `telemetry`, `log`, and the admin listener token and TLS are unchanged here. Non-loopback admin still needs `admin.token_env` and TLS.

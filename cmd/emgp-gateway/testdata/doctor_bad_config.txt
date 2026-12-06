@@ -1,0 +1,11 @@
+emgp-gateway doctor  CFG
+FAIL  config.load        servers[0].resource: must be an absolute https URL (http allowed only for loopback); hint: set it to the public URL clients use.
+      hint: Fix the file with emgp-gateway validate -c FILE.
+SKIP  listen.addr        skipped because config did not load
+SKIP  admin.addr         skipped because config did not load
+SKIP  admin.auth         skipped because config did not load
+SKIP  upstream           skipped because config did not load
+SKIP  admin.healthz      skipped because config did not load
+SKIP  admin.readyz       skipped because config did not load
+SKIP  audit.sink         skipped because config did not load
+0 passed, 1 failed, 7 skipped

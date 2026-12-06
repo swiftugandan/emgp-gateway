@@ -11,5 +11,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Go interface contract (`docs/contract.md`, `internal/app/wire.go`, package types).
 - Config loader, proxy core, HTTP server, CLI (`serve`, `validate`, `status`, `doctor`, `keys gen`, `version`).
+- `emgp-gateway status -c FILE [--json]` prints a TTY table (colour on a TTY, never with `--json`) and prefers live `GET /admin/v1/status` when the admin listener is reachable.
+- `emgp-gateway doctor -c FILE` prints PASS/FAIL/SKIP checks with hints and exits 1 if any check fails.
 - Vendored EMGP conformance suite v0.3.0 integrity check and `make conformance` harness.
 - Foundation ledger: 13 suite tests in `conformance/expect.d/f0.txt`.

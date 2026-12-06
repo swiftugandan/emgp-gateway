@@ -62,6 +62,19 @@ See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contra
 | `make conformance` | Full suite + gate |
 | `make dev` | Fixture + authority + gateway on loopback |
 
+## CLI
+
+| Command | What it does |
+|---|---|
+| `emgp-gateway serve -c FILE` | Load FILE and serve |
+| `emgp-gateway validate -c FILE` | Print every config error with its JSON path and a hint |
+| `emgp-gateway status -c FILE [--json]` | Table of version, digest, listen, admin and routes. Colour is used only when stdout is a TTY, and never with `--json`. Prefers live `GET /admin/v1/status` when the admin listener is reachable; otherwise prints the config file and marks the output as not live. JWKS fetch times are shown only when the admin API reports them. |
+| `emgp-gateway doctor -c FILE` | PASS / FAIL / SKIP checks (config, listen/admin, token+TLS when admin is not loopback, upstream TCP, audit path, admin `/healthz` and `/readyz` when reachable). Exit 1 if any check fails. |
+| `emgp-gateway keys gen` | Print a cursor key ring (`kid:base64`) |
+| `emgp-gateway version` | Print version and commit |
+
+`doctor` never POSTs to upstream `/mcp`. Upstream reachability is a TCP dial, the same class of check as `/readyz`. `status` and `doctor` need `-c FILE`. A missing config is a non-zero exit.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). Commits need a DCO sign-off (`git commit -s`). Every change goes through a pull request into `main`. Do not merge, do not push to `main`. Follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md).
