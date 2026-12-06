@@ -1,0 +1,6 @@
+# Fragment for ~/.codex/config.toml or a trusted project's .codex/config.toml.
+# See https://developers.openai.com/codex/mcp
+
+[mcp_servers.emgp_gateway]
+url = "http://127.0.0.1:8080/mcp"
+bearer_token_env_var = "EMGP_TEST_TOKEN"
