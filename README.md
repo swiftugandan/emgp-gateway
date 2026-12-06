@@ -65,7 +65,7 @@ make dev
 - Machine-readable errors (`reason`, `hint`, `docs`, `retryable`).
 - Strict JSON config. Secrets only by environment or file reference.
 
-See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contract.md) and [AGENTS.md](AGENTS.md).
+See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contract.md), [docs/auth.md](docs/auth.md) and [AGENTS.md](AGENTS.md).
 
 ## Commands
 
