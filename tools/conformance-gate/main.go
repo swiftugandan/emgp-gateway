@@ -44,6 +44,7 @@ func run(args []string) int {
 	expectDir := fs.String("expect", "conformance/expect.d", "directory of expected PASS ids and pending.txt")
 	requireTotal := fs.Int("require-total", 0, "if >0, require this many PASS results")
 	only := fs.String("only", "", "if set, only check this test id")
+	auditPath := fs.String("audit", "", "JSONL audit file; when set, each denial id in the ledger must have exactly one deny event")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -128,7 +129,14 @@ func run(args []string) int {
 		problems = append(problems, fmt.Sprintf("PASS count %d != --require-total %d", rep.Counts.Pass, *requireTotal))
 	}
 
-	summary := render(expectedPass, pendingIDs, pending, byID, plannedSkip, problems, rep)
+	auditNote := ""
+	if *auditPath != "" {
+		note, probs := checkAudit(*auditPath, expect)
+		auditNote = note
+		problems = append(problems, probs...)
+	}
+
+	summary := render(expectedPass, pendingIDs, pending, byID, plannedSkip, problems, rep, auditNote)
 	fmt.Print(summary)
 	if p := os.Getenv("GITHUB_STEP_SUMMARY"); p != "" {
 		_ = os.WriteFile(p, []byte(summary), 0o600)
@@ -139,7 +147,7 @@ func run(args []string) int {
 	return 0
 }
 
-func render(expectedPass, pendingIDs []string, pending map[string]string, byID map[string]string, plannedSkip, problems []string, rep report) string {
+func render(expectedPass, pendingIDs []string, pending map[string]string, byID map[string]string, plannedSkip, problems []string, rep report, auditNote string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# EMGP conformance gate\n\n")
 	fmt.Fprintf(&b, "Runner counts: pass=%d fail=%d error=%d skip=%d\n\n", rep.Counts.Pass, rep.Counts.Fail, rep.Counts.Error, rep.Counts.Skip)
@@ -160,6 +168,9 @@ func render(expectedPass, pendingIDs []string, pending map[string]string, byID m
 	fmt.Fprintf(&b, "\n## Planned SKIP\n\n")
 	for _, id := range plannedSkip {
 		fmt.Fprintf(&b, "- `%s`\n", id)
+	}
+	if auditNote != "" {
+		fmt.Fprintf(&b, "\n## Audit\n\n%s", auditNote)
 	}
 	if len(problems) > 0 {
 		fmt.Fprintf(&b, "\n## Problems\n\n")

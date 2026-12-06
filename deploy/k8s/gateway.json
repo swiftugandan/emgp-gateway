@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "listen": { "addr": "0.0.0.0:8080" },
+  "admin": { "addr": "127.0.0.1:9090" },
+  "protocol": { "supported_versions": ["2026-07-28"], "allow_legacy_clients": false },
+  "limits": { "max_request_bytes": 1048576, "max_response_bytes": 8388608, "upstream_timeout": "30s", "shutdown_grace": "20s" },
+  "auth": {
+    "mode": "jwt",
+    "authorization_servers": [
+      { "issuer": "https://idp.example/as", "jwks_uri": "https://idp.example/as/jwks.json" }
+    ],
+    "accepted_algs": ["RS256", "ES256"],
+    "require_typ": "at+jwt",
+    "clock_skew": "60s",
+    "jwks_min_refresh": "30s"
+  },
+  "servers": [
+    {
+      "id": "upstream",
+      "path": "/mcp",
+      "resource": "https://gateway.example/mcp",
+      "scopes_supported": ["mcp:read", "mcp:write"],
+      "upstream": {
+        "url": "https://upstream.example/mcp",
+        "credential": { "type": "static", "header": "Authorization", "value_env": "EMGP_UPSTREAM_TOKEN", "prefix": "Bearer " }
+      },
+      "policy": {
+        "default_scopes": ["mcp:read"],
+        "tools": { "protected_action": { "scopes": ["mcp:read"] } }
+      },
+      "extensions": {
+        "tasks": { "enabled": true },
+        "skills": { "enabled": true },
+        "ui": { "enabled": true },
+        "events": { "enabled": true, "delivery": ["poll"] }
+      }
+    }
+  ],
+  "state": {
+    "tasks": { "store": "memory", "max_ttl": "24h" },
+    "events": { "cursor_keys_env": "EMGP_CURSOR_KEYS", "cursor_ttl": "24h" }
+  },
+  "audit": { "sink": "stdout", "path": "", "on_failure": "fail_closed", "redact_subject": false },
+  "telemetry": { "metrics": true, "tracing": "w3c" },
+  "log": { "level": "info", "format": "json" }
+}

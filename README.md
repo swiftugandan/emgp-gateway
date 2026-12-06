@@ -16,6 +16,22 @@ The suite is vendored unmodified in [`third_party/emgp-conformance/`](third_part
 
 ## Quickstart
 
+### Docker Compose
+
+Needs Docker with Compose v2. From a clean clone:
+
+```sh
+git clone https://github.com/swiftugandan/emgp-gateway
+cd emgp-gateway
+docker compose -f deploy/compose.yaml up
+```
+
+That builds the gateway and the vendored conformance suite, starts the fixture and the non-production test authority in the gateway's network namespace, and prints a ready-to-paste MCP client config. Secrets are generated when the stack starts. They are not in this repository. [deploy/README.md](deploy/README.md) explains why fixture, authority and the printer share that namespace.
+
+This command does not run the conformance suite. The project is **not** "EMGP certified" and is **not** "fully conformant".
+
+### From source
+
 Needs Go 1.22+, `bash`, `openssl`, `curl` and `python3`.
 
 ```sh
@@ -26,7 +42,7 @@ make test
 make conformance
 ```
 
-`make conformance` builds the gateway and the suite runner, starts the fixture and test authority on loopback, starts the gateway on `127.0.0.1:8080`, mints short-lived tokens, runs the suite, then `tools/conformance-gate`.
+`make conformance` builds the gateway and the suite runner, starts the fixture and test authority on loopback, starts the gateway on `127.0.0.1:8080`, mints short-lived tokens, runs the suite, then `tools/conformance-gate`. The gate checks the ledger. With `--audit artifacts/audit.jsonl` it also requires each denial id already in the ledger to have one matching deny event, and it rejects a JWT-shaped string in that file.
 
 One test:
 
@@ -61,6 +77,20 @@ See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contra
 | `make fuzz-smoke` | 20s fuzz on parsers |
 | `make conformance` | Full suite + gate |
 | `make dev` | Fixture + authority + gateway on loopback |
+| `make release-snapshot` | Local goreleaser snapshot (no sign, no publish) |
+
+## CLI
+
+| Command | What it does |
+|---|---|
+| `emgp-gateway serve -c FILE` | Load FILE and serve |
+| `emgp-gateway validate -c FILE` | Print every config error with its JSON path and a hint |
+| `emgp-gateway status -c FILE [--json]` | Table of version, digest, listen, admin and routes. Colour is used only when stdout is a TTY, and never with `--json`. Prefers live `GET /admin/v1/status` when the admin listener is reachable; otherwise prints the config file and marks the output as not live. JWKS fetch times are shown only when the admin API reports them. |
+| `emgp-gateway doctor -c FILE` | PASS / FAIL / SKIP checks (config, listen/admin, token+TLS when admin is not loopback, upstream TCP, audit path, admin `/healthz` and `/readyz` when reachable). Exit 1 if any check fails. |
+| `emgp-gateway keys gen` | Print a cursor key ring (`kid:base64`) |
+| `emgp-gateway version` | Print version and commit |
+
+`doctor` never POSTs to upstream `/mcp`. Upstream reachability is a TCP dial, the same class of check as `/readyz`. `status` and `doctor` need `-c FILE`. A missing config is a non-zero exit.
 
 ## Contributing
 
