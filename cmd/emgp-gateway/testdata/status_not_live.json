@@ -1,0 +1,17 @@
+{
+  "live": false,
+  "source": "config",
+  "version": "dev",
+  "commit": "unknown",
+  "config_digest": "DIGEST",
+  "listen": "127.0.0.1:8080",
+  "admin": "127.0.0.1:9090",
+  "routes": [
+    {
+      "id": "fixture",
+      "path": "/mcp",
+      "resource": "http://127.0.0.1:8080/mcp",
+      "upstream": "http://127.0.0.1:8091/mcp"
+    }
+  ]
+}

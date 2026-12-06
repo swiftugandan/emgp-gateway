@@ -37,8 +37,9 @@ dev: build
 docs:
 	@ls docs docs/adr
 
+# Dry run. --snapshot already skips publish; --skip=sign avoids keyless cosign (no OIDC).
 release-snapshot:
-	goreleaser release --snapshot --clean
+	goreleaser release --snapshot --clean --skip=sign,publish
 
 verify-suite:
 	bash scripts/verify-suite.sh
