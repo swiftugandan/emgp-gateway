@@ -183,7 +183,7 @@ func TestChainRequestTooLarge(t *testing.T) {
 		Audit:           sink,
 		MaxRequestBytes: func(*config.Route) int64 { return 64 },
 	})
-	body := `{"jsonrpc":"2.0","id":"1","method":"tools/call","params":{"value":"` + strings.Repeat("x", 128) + `"}}`
+	body := `{"id":"core-06-too-large","jsonrpc":"2.0","method":"tools/call","params":{"value":"` + strings.Repeat("x", 128) + `"}}`
 	rr := httptest.NewRecorder()
 	c.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body)))
 	if rr.Code != http.StatusRequestEntityTooLarge {
@@ -193,6 +193,29 @@ func TestChainRequestTooLarge(t *testing.T) {
 		t.Fatal("oversized request reached forwarder")
 	}
 	if len(sink.events) != 1 || sink.events[0].Reason != string(gwerr.ReasonRequestTooLarge) {
+		t.Fatalf("audit = %+v", sink.events)
+	}
+	ev := sink.events[0]
+	if ev.RPCID != "core-06-too-large" || ev.UpstreamCalled || ev.Outcome != audit.OutcomeDeny {
+		t.Fatalf("audit = %+v", ev)
+	}
+}
+
+func TestChainRequestTooLargeOmitsRPCIDWhenUnread(t *testing.T) {
+	fwd := &fakeForwarder{}
+	sink := &recordingSink{}
+	c := newChain(t, pipeline.ChainOptions{
+		Forwarder:       fwd,
+		Audit:           sink,
+		MaxRequestBytes: func(*config.Route) int64 { return 8 },
+	})
+	body := `{"jsonrpc":"2.0","id":"late","method":"tools/call","params":{"value":"` + strings.Repeat("x", 64) + `"}}`
+	rr := httptest.NewRecorder()
+	c.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body)))
+	if rr.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status %d", rr.Code)
+	}
+	if len(sink.events) != 1 || sink.events[0].RPCID != "" || sink.events[0].UpstreamCalled {
 		t.Fatalf("audit = %+v", sink.events)
 	}
 }

@@ -1,0 +1,13 @@
+emgp-gateway doctor  CFG
+PASS  config.load        loaded CFG (digest=DIGEST)
+PASS  listen.addr        127.0.0.1:8080 (loopback)
+PASS  admin.addr         127.0.0.1:9090 (loopback)
+PASS  admin.auth         loopback; token and TLS not required
+FAIL  upstream.fixture   tcp dial failed
+      hint: Start the upstream or check servers[0].upstream.url.
+SKIP  admin.healthz      admin listener is not reachable
+      hint: Run emgp-gateway serve -c FILE, then re-run doctor.
+SKIP  admin.readyz       admin listener is not reachable
+      hint: Run emgp-gateway serve -c FILE, then re-run doctor.
+PASS  audit.sink         stdout (no file path to check)
+5 passed, 1 failed, 2 skipped

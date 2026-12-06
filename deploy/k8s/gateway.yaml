@@ -1,0 +1,87 @@
+# Secret emgp-gateway-secrets is created out of band. This file has no secret values.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: emgp-gateway
+  labels:
+    app: emgp-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: emgp-gateway
+  template:
+    metadata:
+      labels:
+        app: emgp-gateway
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: emgp-gateway:local
+          args: ["serve", "-c", "/config/gateway.json"]
+          ports:
+            - name: mcp
+              containerPort: 8080
+          env:
+            - name: EMGP_UPSTREAM_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: emgp-gateway-secrets
+                  key: upstream-token
+            - name: EMGP_CURSOR_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: emgp-gateway-secrets
+                  key: cursor-keys
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: mcp
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: mcp
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: emgp-gateway-config
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: emgp-gateway
+  labels:
+    app: emgp-gateway
+spec:
+  selector:
+    app: emgp-gateway
+  ports:
+    - name: mcp
+      port: 8080
+      targetPort: mcp
