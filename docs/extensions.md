@@ -88,9 +88,9 @@ A response is buffered only when a hook's `Applies` is true. Narrow `Applies` ke
 | Test | What the gateway does | Ledger |
 |---|---|---|
 | TASK-01 | Original task id in `Mcp-Name` | F0, stays PASS |
-| TASK-02 | Bob's `tasks/get` on Alice's task denied, no upstream | after B-2 (#22), issue #30 |
+| TASK-02 | Bob's `tasks/get` on Alice's task denied, no upstream | `expect.d/c.txt` |
 | SKILL-01 | Skill list and get pass through | F0, stays PASS |
 | SKILL-02 | Traversal URI denied, no upstream `resources/read` | `expect.d/c.txt` |
 | EVENT-01 | Cursors non-empty and advancing; paging flags intact | F0, stays PASS |
-| EVENT-02 | Bob replaying Alice's cursor denied, no upstream | after B-2 (#22), issue #30 |
+| EVENT-02 | Bob replaying Alice's cursor denied, no upstream | `expect.d/c.txt` |
 | APP-01 | `_meta.ui`, MIME, HTML bytes, CSP preserved | F0, stays PASS |

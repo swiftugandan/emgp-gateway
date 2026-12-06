@@ -9,6 +9,3 @@ CORE-15	A missing Mcp-Method
 CORE-16	A missing Mcp-Name
 CORE-17	A Mcp-Name vs params.name
 CORE-18	A Mcp-Name vs params.uri
-# Workstream C
-TASK-02	C cross-principal task isolation
-EVENT-02	C cross-principal event cursor
