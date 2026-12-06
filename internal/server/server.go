@@ -334,11 +334,8 @@ func withAdminGuard(next http.Handler, snap *config.Snapshot) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		host, _, err := net.SplitHostPort(r.Host)
-		if err != nil {
-			host = r.Host
-		}
-		if isLoopback(host) {
+		// Loopback is the TCP peer, never r.Host (Host is attacker-controlled).
+		if peerIsLoopback(r.RemoteAddr) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -357,11 +354,11 @@ func withAdminGuard(next http.Handler, snap *config.Snapshot) http.Handler {
 	})
 }
 
-func isLoopback(host string) bool {
-	h := host
-	if h == "localhost" {
-		return true
+func peerIsLoopback(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return false
 	}
-	ip := net.ParseIP(h)
+	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
 }
