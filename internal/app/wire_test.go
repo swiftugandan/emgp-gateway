@@ -1,6 +1,9 @@
 package app_test
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/swiftugandan/emgp-gateway/internal/app"
@@ -36,5 +39,47 @@ func TestNewCallsEveryConstructor(t *testing.T) {
 	}
 	if a.TaskStore == nil || a.CursorSealer == nil {
 		t.Fatal("extension constructors")
+	}
+}
+
+func TestMetricsHandlerPrometheusText(t *testing.T) {
+	cfg := &config.Config{
+		Listen:   config.Listen{Addr: "127.0.0.1:8080"},
+		Protocol: config.Protocol{SupportedVersions: []string{"2026-07-28"}},
+		Limits:   config.Limits{MaxRequestBytes: 1 << 20, MaxResponseBytes: 8 << 20},
+		Servers: []config.Route{{
+			ID:       "fixture",
+			Path:     "/mcp",
+			Resource: "http://127.0.0.1:8080/mcp",
+			Upstream: config.Upstream{URL: "http://127.0.0.1:8091/mcp"},
+		}},
+		Telemetry: config.Telemetry{Metrics: true, Tracing: "w3c"},
+		Log:       config.Log{Level: "info", Format: "json"},
+	}
+	a, err := app.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	rr := httptest.NewRecorder()
+	a.MetricsHandler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d", rr.Code)
+	}
+	ct := rr.Header().Get("Content-Type")
+	if !strings.Contains(ct, "text/plain") || !strings.Contains(ct, "version=0.0.4") {
+		t.Fatalf("content-type %q", ct)
+	}
+	body := rr.Body.String()
+	for _, name := range []string{
+		"emgp_requests_total",
+		"emgp_request_duration_seconds",
+		"emgp_upstream_duration_seconds",
+		"emgp_jwks_refresh_total",
+		"emgp_audit_write_failures_total",
+	} {
+		if !strings.Contains(body, name) {
+			t.Fatalf("missing %s\n%s", name, body)
+		}
 	}
 }
