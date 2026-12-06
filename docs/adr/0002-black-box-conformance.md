@@ -1,6 +1,6 @@
 # ADR-0002: Black-box conformance is the acceptance gate
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context

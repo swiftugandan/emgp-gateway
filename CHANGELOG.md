@@ -15,8 +15,8 @@ First M1 release candidate. `make conformance` is 37 PASS, 0 pending, 14 SKIP ag
 
 #### Foundation (F0)
 
-- Repo skeleton, OSS files, architecture docs and draft ADRs 0001–0011 (#7, #8; #47).
-- Strict JSON config, contract packages, proxy core, listeners, CLI stubs, vendored suite v0.3.0, `make conformance` harness and CI (#9–#15; #47, #48).
+- Repo skeleton, OSS files, architecture docs and draft ADRs 0001 through 0011 (#7, #8; #47).
+- Strict JSON config, contract packages, proxy core, listeners, CLI stubs, vendored suite v0.3.0, `make conformance` harness and CI (#9 through #15; #47, #48).
 
 #### Protocol (A)
 
@@ -52,6 +52,11 @@ First M1 release candidate. `make conformance` is 37 PASS, 0 pending, 14 SKIP ag
 - Prometheus registry and W3C `traceparent` (#36, #62).
 - Compose quickstart with a shared network namespace, and a non-root Kubernetes sketch (#37 compose half, #66). Client example files are still open on #37.
 - Goreleaser snapshot, SPDX SBOMs, distroless multi-arch image, and keyless cosign on tag releases only (#38, #67).
+
+### Changed
+
+- README, AGENTS.md and llms.txt match `main` at M1: 37 runnable tests of EMGP conformance suite v0.3.0, package map, error reasons, and `make conformance ONLY=<ID>` (#41, #79).
+- ADRs 0001 through 0011 marked accepted. Decisions are unchanged (#8, #79).
 
 [Unreleased]: https://github.com/swiftugandan/emgp-gateway/compare/v0.1.0-rc.1...HEAD
 [0.1.0-rc.1]: https://github.com/swiftugandan/emgp-gateway/releases/tag/v0.1.0-rc.1

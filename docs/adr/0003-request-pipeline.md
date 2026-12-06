@@ -1,6 +1,6 @@
 # ADR-0003: Request pipeline
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -15,4 +15,4 @@ Authenticate before parse so an anonymous caller learns nothing about the protoc
 
 ## Consequences
 
-Check-order collisions are explicit. A missing protocol header is `-32020` (missing), not `-32022` (unsupported). Workstreams add stages through constructors already called from `wire.go`.
+Check-order collisions are explicit. A missing protocol header is `-32020` (missing), not `-32022` (unsupported). Stages and hooks are constructed from `internal/app/wire.go`. A change to that file is a `contract-change` pull request.
