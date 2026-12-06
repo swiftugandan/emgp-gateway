@@ -462,7 +462,7 @@ type Gateway interface {
 
 `AuditReader` returns the in-memory ring, or nil when the process sink does not implement `audit.Reader`. The admin listener calls it on each request so a reload uses the new ring.
 
-`/admin/v1/*` is only on the admin listener. A loopback `Host` is allowed. Any other host needs `admin.token_env` and TLS, then `Authorization: Bearer` matching that env var. The check is `withAdminGuard`. Handlers in `internal/admin` do not repeat it. A rejected call is plain text, 403 or 401.
+`/admin/v1/*` is only on the admin listener. A loopback TCP peer (`RemoteAddr`) is allowed. `Host` is untrusted and does not grant access. Any other peer needs `admin.token_env` and TLS, then `Authorization: Bearer` matching that env var. The check is `withAdminGuard`. Handlers in `internal/admin` do not repeat it. A rejected call is plain text, 403 or 401.
 
 ## `internal/admin`
 

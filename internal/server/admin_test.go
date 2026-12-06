@@ -239,11 +239,11 @@ func TestAdminGuardLoopbackAndToken(t *testing.T) {
 	if code := doAdmin(h, "127.0.0.1:9090", ""); code != http.StatusOK {
 		t.Fatalf("loopback %d", code)
 	}
-	if code := doAdmin(h, "localhost:9090", ""); code != http.StatusOK {
-		t.Fatalf("localhost %d", code)
+	if code := doAdmin(h, "[::1]:9090", ""); code != http.StatusOK {
+		t.Fatalf("ipv6 loopback %d", code)
 	}
 	if code := doAdmin(h, "203.0.113.10:9090", ""); code != http.StatusForbidden {
-		t.Fatalf("remote without token %d", code)
+		t.Fatalf("spoofed Host from a public peer without token+TLS %d", code)
 	}
 
 	token := "test-admin-" + strconv.FormatInt(time.Now().UnixNano(), 10)
@@ -276,9 +276,10 @@ func TestAdminGuardLoopbackAndToken(t *testing.T) {
 	}
 }
 
-func doAdmin(h http.Handler, host, auth string) int {
+func doAdmin(h http.Handler, remoteAddr, auth string) int {
 	req := httptest.NewRequest(http.MethodGet, "http://admin.example/admin/v1/status", nil)
-	req.Host = host
+	req.Host = "127.0.0.1:9090"
+	req.RemoteAddr = remoteAddr
 	if auth != "" {
 		req.Header.Set("Authorization", auth)
 	}
