@@ -20,3 +20,4 @@ jobs:
         run: |
           go test ./internal/mcp -fuzz=FuzzParseRequest -fuzztime=10m
           go test ./internal/config -fuzz=FuzzLoadConfig -fuzztime=10m
+          go test ./internal/protocol -fuzz=FuzzTransportHeaders -fuzztime=10m
