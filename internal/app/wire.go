@@ -51,8 +51,17 @@ func NewWithSink(cfg *config.Config, auditWriter io.Writer) (*App, error) {
 		return nil, fmt.Errorf("app: nil config")
 	}
 	logger := telemetry.NewLogger(cfg.Log)
-	metrics, tracer := telemetry.Noop()
-	sink := audit.Sink(audit.NewStdoutSink(auditWriter))
+	metrics, tracer := telemetry.New(cfg.Telemetry)
+	sink, err := audit.New(cfg.Audit, auditWriter)
+	if err != nil {
+		return nil, err
+	}
+	closeOnErr := true
+	defer func() {
+		if closeOnErr {
+			_ = sink.Close()
+		}
+	}()
 
 	authenticator := jwt.NewAuthenticator(cfg.Auth)
 	authorizer := authz.NewScopeAuthorizer(*cfg)
@@ -139,6 +148,7 @@ func NewWithSink(cfg *config.Config, auditWriter io.Writer) (*App, error) {
 		}
 		a.Chains[path] = chain
 	}
+	closeOnErr = false
 	return a, nil
 }
 

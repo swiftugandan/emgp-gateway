@@ -35,7 +35,7 @@ func TestValidateOKAndHelp(t *testing.T) {
 	if code := run([]string{"doctor", "-h"}); code != 0 {
 		t.Fatal(code)
 	}
-	if code := run([]string{"doctor"}); code != 0 {
+	if code := run([]string{"doctor"}); code != 2 {
 		t.Fatal(code)
 	}
 	if code := run([]string{"keys", "gen"}); code != 0 {

@@ -1,0 +1,9 @@
+Usage: emgp-gateway doctor -c FILE
+Run local checks and print PASS, FAIL or SKIP for each.
+Checks: config load, listen/admin addresses, admin token/TLS
+when admin is not loopback, upstream TCP (never an MCP POST),
+admin /healthz and /readyz when the admin listener is up, and
+a writable audit.path when sink=file.
+Exit 1 if any check fails. Colour is used only when stdout is a TTY.
+
+Example: emgp-gateway doctor -c gateway.json
