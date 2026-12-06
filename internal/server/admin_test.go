@@ -9,12 +9,49 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/swiftugandan/emgp-gateway/internal/server"
 	"github.com/swiftugandan/emgp-gateway/internal/testutil"
 )
+
+func TestAdminMetricsScrape(t *testing.T) {
+	up := testutil.NewFakeUpstream()
+	defer up.Close()
+	cfg := testConfig(t, up.URL())
+	cfg.Telemetry.Metrics = true
+	srv := newTestServer(t, cfg, "")
+	ts := httptest.NewServer(srv.AdminHandler())
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%d %s", resp.StatusCode, body)
+	}
+	ct := resp.Header.Get("Content-Type")
+	if !strings.Contains(ct, "text/plain") || !strings.Contains(ct, "version=0.0.4") {
+		t.Fatalf("content-type %q", ct)
+	}
+	text := string(body)
+	for _, name := range []string{
+		"emgp_requests_total",
+		"emgp_request_duration_seconds",
+		"emgp_upstream_duration_seconds",
+		"emgp_jwks_refresh_total",
+		"emgp_audit_write_failures_total",
+	} {
+		if !strings.Contains(text, name) {
+			t.Fatalf("missing %s\n%s", name, text)
+		}
+	}
+}
 
 func TestAdminStatusReloadAndMetrics(t *testing.T) {
 	up := testutil.NewFakeUpstream()
