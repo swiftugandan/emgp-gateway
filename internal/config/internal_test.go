@@ -22,6 +22,20 @@ func TestUnexportedValidateHelpers(t *testing.T) {
 	}
 }
 
+func TestValidateStateNilAndEnvName(t *testing.T) {
+	var errs FieldErrors
+	validateState(&errs, nil)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	if validEnvName("") || validEnvName("1ABC") || validEnvName("EMGP-KEYS") {
+		t.Fatal("invalid names accepted")
+	}
+	if !validEnvName("EMGP_CURSOR_KEYS") || !validEnvName("_X") {
+		t.Fatal("valid names rejected")
+	}
+}
+
 func TestValidateAbsURLEdges(t *testing.T) {
 	var errs FieldErrors
 	validateAbsURL(&errs, "u", "not a url", false)
