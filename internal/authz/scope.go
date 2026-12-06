@@ -1,0 +1,123 @@
+package authz
+
+import (
+	"context"
+	"net/url"
+	"strings"
+
+	"github.com/swiftugandan/emgp-gateway/internal/config"
+	"github.com/swiftugandan/emgp-gateway/internal/gwerr"
+	"github.com/swiftugandan/emgp-gateway/internal/identity"
+)
+
+type scopeAuthorizer struct {
+	mode string
+	byID map[string]*config.Route
+}
+
+// NewScopeAuthorizer enforces route default_scopes plus per-operation overrides.
+func NewScopeAuthorizer(cfg config.Config) Authorizer {
+	byID := make(map[string]*config.Route, len(cfg.Servers))
+	for i := range cfg.Servers {
+		rt := cfg.Servers[i]
+		if rt.ID == "" {
+			continue
+		}
+		cp := rt
+		byID[rt.ID] = &cp
+	}
+	return scopeAuthorizer{mode: cfg.Auth.Mode, byID: byID}
+}
+
+func (a scopeAuthorizer) Authorize(_ context.Context, p *identity.Principal, op Operation, route *config.Route) error {
+	if strings.EqualFold(a.mode, "none") {
+		return nil
+	}
+	rt := route
+	if rt == nil && op.RouteID != "" {
+		rt = a.byID[op.RouteID]
+	}
+	meta := resourceMetadataURL(rt)
+	if p == nil {
+		return gwerr.MissingToken(meta)
+	}
+	if rt == nil {
+		return gwerr.InsufficientScope(nil, meta)
+	}
+	required := requiredScopes(rt.Policy, op)
+	if !p.HasScopes(required...) {
+		return gwerr.InsufficientScope(required, meta)
+	}
+	return nil
+}
+
+func requiredScopes(pol config.Policy, op Operation) []string {
+	required := copyScopes(pol.DefaultScopes)
+	if pol.Methods != nil {
+		if o, ok := pol.Methods[op.Method]; ok {
+			required = copyScopes(o.Scopes)
+		}
+	}
+	switch op.Method {
+	case "tools/call":
+		if pol.Tools != nil {
+			if o, ok := pol.Tools[op.Name]; ok {
+				required = copyScopes(o.Scopes)
+			}
+		}
+	case "prompts/get":
+		if pol.Prompts != nil {
+			if o, ok := pol.Prompts[op.Name]; ok {
+				required = copyScopes(o.Scopes)
+			}
+		}
+	case "resources/read":
+		if prefix, ok := longestPrefix(pol.Resources, op.Name); ok {
+			required = copyScopes(pol.Resources[prefix].Scopes)
+		}
+	}
+	return required
+}
+
+func copyScopes(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]string, len(in))
+	copy(out, in)
+	return out
+}
+
+func longestPrefix(m map[string]config.OpPolicy, uri string) (string, bool) {
+	if m == nil || uri == "" {
+		return "", false
+	}
+	best := ""
+	found := false
+	for prefix := range m {
+		if prefix == "" {
+			continue
+		}
+		if strings.HasPrefix(uri, prefix) && len(prefix) >= len(best) {
+			best = prefix
+			found = true
+		}
+	}
+	return best, found
+}
+
+func resourceMetadataURL(route *config.Route) string {
+	if route == nil || route.Resource == "" {
+		return ""
+	}
+	u, err := url.Parse(route.Resource)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return ""
+	}
+	path := u.EscapedPath()
+	u.RawQuery = ""
+	u.Fragment = ""
+	u.RawPath = ""
+	u.Path = "/.well-known/oauth-protected-resource" + path
+	return u.String()
+}
