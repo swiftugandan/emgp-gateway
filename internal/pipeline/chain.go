@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -132,6 +133,12 @@ func (c *Chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
+			// The limit fires before parse. The id is usually in the prefix
+			// already read; keep it so a denial can be matched by rpc_id.
+			// The partial body is not stored.
+			if id := rpcIDFromPrefix(body); id != nil {
+				ex.Req = &mcp.Request{ID: id}
+			}
 			c.finish(ctx, w, ex, start, gwerr.RequestTooLarge(), "read", string(gwerr.ReasonRequestTooLarge))
 			return
 		}
@@ -357,6 +364,41 @@ func traceIDFrom(r *http.Request) string {
 		return parts[1]
 	}
 	return ""
+}
+
+// rpcIDFromPrefix reads a top-level JSON-RPC id from b, including when b was
+// cut off by MaxBytesReader. A full unmarshal fails on a truncated object; a
+// token walk still returns id when that field was fully read.
+func rpcIDFromPrefix(b []byte) json.RawMessage {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	tok, err := dec.Token()
+	if err != nil || tok != json.Delim('{') {
+		return nil
+	}
+	for {
+		keyTok, err := dec.Token()
+		if err != nil {
+			return nil
+		}
+		if keyTok == json.Delim('}') {
+			return nil
+		}
+		key, ok := keyTok.(string)
+		if !ok || key == "" {
+			return nil
+		}
+		if key == "id" {
+			var raw json.RawMessage
+			if err := dec.Decode(&raw); err != nil || string(bytes.TrimSpace(raw)) == "null" {
+				return nil
+			}
+			return append(json.RawMessage(nil), raw...)
+		}
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			return nil
+		}
+	}
 }
 
 func extractID(b []byte) json.RawMessage {
