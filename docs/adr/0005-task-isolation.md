@@ -1,6 +1,6 @@
 # ADR-0005: Task isolation
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
