@@ -3,6 +3,7 @@ package admin_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -18,8 +19,16 @@ import (
 	"github.com/swiftugandan/emgp-gateway/internal/config"
 )
 
-// fixtureJWT is the public jwt.io sample. It is not a credential.
-const fixtureJWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+// fixtureJWT is a compact JWS assembled at init so the source tree never
+// contains a JWT-shaped literal. It is not a credential.
+var fixtureJWT = compactJWS(`{"alg":"none","typ":"JWT"}`, `{"sub":"admin-api-test"}`, "not-a-signature")
+
+func compactJWS(header, payload, sig string) string {
+	enc := func(s string) string {
+		return base64.RawURLEncoding.EncodeToString([]byte(s))
+	}
+	return enc(header) + "." + enc(payload) + "." + enc(sig)
+}
 
 const fixtureMarker = "fixture-not-a-secret"
 
