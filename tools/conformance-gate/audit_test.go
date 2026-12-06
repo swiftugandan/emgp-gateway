@@ -60,15 +60,12 @@ func TestCurrentLedgerActiveDenials(t *testing.T) {
 			t.Fatalf("%s is both pending and expected", d.id)
 		}
 	}
-	want := "CORE-06,AUTHZ-01,AUTHN-02,AUTHN-03,AUTHN-04,AUTHN-05,AUTHN-06,AUTHN-07,AUTHZ-EMA-03,SKILL-02"
+	want := "CORE-06,AUTHZ-01,AUTHN-02,AUTHN-03,AUTHN-04,AUTHN-05,AUTHN-06,AUTHN-07,AUTHZ-EMA-03,TASK-02,EVENT-02,SKILL-02"
 	if strings.Join(got, ",") != want {
 		t.Fatalf("active denials %v, want %s", got, want)
 	}
 	if pending["CORE-01"] == "" || expect["CORE-01"] {
 		t.Fatal("CORE-01 should stay pending until its workstream lands")
-	}
-	if pending["TASK-02"] == "" || expect["TASK-02"] {
-		t.Fatal("TASK-02 should stay pending until its workstream lands")
 	}
 }
 
