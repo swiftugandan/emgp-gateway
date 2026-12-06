@@ -650,3 +650,44 @@ func startAdmin(t *testing.T, statusBody string, health, ready int) string {
 	t.Cleanup(func() { _ = srv.Close() })
 	return ln.Addr().String()
 }
+
+func TestReadableConfigFile(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "tls.crt")
+	if err := os.WriteFile(p, []byte("cert"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := readableConfigFile(p); err != nil {
+		t.Fatal(err)
+	}
+	if err := readableConfigFile(filepath.Join(dir, "missing.crt")); err == nil {
+		t.Fatal("expected missing file to fail")
+	}
+	if err := readableConfigFile(""); err == nil {
+		t.Fatal("expected empty path to fail")
+	}
+}
+
+func TestCheckedAdminURL(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Admin.Addr = "127.0.0.1:9090"
+	got, err := checkedAdminURL(cfg, "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "http://127.0.0.1:9090/healthz" {
+		t.Fatalf("got %q", got)
+	}
+	cfg.Admin.Addr = "0.0.0.0:9090"
+	if _, err := checkedAdminURL(cfg, "/healthz"); err == nil {
+		t.Fatal("expected http non-loopback to fail")
+	}
+	cfg.Admin.TLSCertFile = "cert.pem"
+	got, err = checkedAdminURL(cfg, "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "https://0.0.0.0:9090/healthz" {
+		t.Fatalf("got %q", got)
+	}
+}
