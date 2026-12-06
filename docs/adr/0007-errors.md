@@ -1,6 +1,6 @@
 # ADR-0007: Errors
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -13,4 +13,4 @@ Every rejection is a `gwerr.Error` with `reason`, `hint`, `docs` URL and `retrya
 
 ## Consequences
 
-Workstreams add constructors in `reasons_<area>.go`. Do not invent ad-hoc JSON-RPC envelopes.
+Constructors live in `internal/gwerr/reasons_<area>.go`. Do not invent ad-hoc JSON-RPC envelopes.

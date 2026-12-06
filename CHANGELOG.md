@@ -17,4 +17,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `emgp-gateway doctor -c FILE` prints PASS/FAIL/SKIP checks with hints and exits 1 if any check fails.
 - Vendored EMGP conformance suite v0.3.0 integrity check and `make conformance` harness.
 - Foundation ledger: 13 suite tests in `conformance/expect.d/f0.txt`.
+- Workstream A, B and C ledgers. `conformance/expect.d/pending.txt` is empty. The gate expects 37 PASS and 14 SKIP.
 - MCP client examples in `examples/clients/` for Claude Desktop, Cursor, VS Code, Codex CLI and MCP Inspector.
+
+### Changed
+
+- README, AGENTS.md and llms.txt match `main` at M1: 37 runnable tests of EMGP conformance suite v0.3.0, package map, error reasons, and `make conformance ONLY=<ID>`.
+- ADRs 0001 through 0011 marked accepted. Decisions are unchanged.

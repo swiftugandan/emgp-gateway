@@ -1,6 +1,6 @@
 # ADR-0008: Config
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -13,4 +13,4 @@ Strict JSON only (`DisallowUnknownFields`). Secrets only by `*_env` / `*_file`. 
 
 ## Consequences
 
-F0 defines every struct field. Workstreams add `validate_<area>.go` only. Changing a field is a `contract-change` pull request.
+Every struct field is defined in `internal/config`. Validation for a workstream lives in `validate_<area>.go` only. Changing a field is a `contract-change` pull request.
