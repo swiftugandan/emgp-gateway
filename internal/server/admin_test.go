@@ -75,6 +75,47 @@ func TestAdminStatusReloadAndMetrics(t *testing.T) {
 	}
 }
 
+func TestAdminGuardUsesPeerNotHost(t *testing.T) {
+	up := testutil.NewFakeUpstream()
+	defer up.Close()
+	const envName = "EMGP_ADMIN_TOKEN"
+	t.Setenv(envName, "admin-test-token")
+	cfg := testConfig(t, up.URL())
+	srv := newTestServer(t, cfg, "")
+	cfg.Admin.TokenEnv = envName
+	cfg.Admin.TLSCertFile = "admin.crt"
+	cfg.Admin.TLSKeyFile = "admin.key"
+	h := srv.AdminHandler()
+
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:9090/admin/v1/status", nil)
+	req.Host = "127.0.0.1:9090"
+	req.RemoteAddr = "203.0.113.10:54321"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("spoofed Host from a public peer: got %d, want 401", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:9090/admin/v1/status", nil)
+	req.Host = "127.0.0.1:9090"
+	req.RemoteAddr = "203.0.113.10:54321"
+	req.Header.Set("Authorization", "Bearer admin-test-token")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("public peer with bearer: got %d, want 200", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://example.invalid/admin/v1/status", nil)
+	req.Host = "example.invalid"
+	req.RemoteAddr = "127.0.0.1:54321"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("loopback peer: got %d, want 200", rec.Code)
+	}
+}
+
 func TestRunCancels(t *testing.T) {
 	up := testutil.NewFakeUpstream()
 	defer up.Close()
