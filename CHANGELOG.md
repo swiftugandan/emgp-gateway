@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- Goreleaser snapshot with SPDX SBOMs, a distroless multi-arch image, and keyless cosign on tag releases only.
 - Docker Compose quickstart (`deploy/compose.yaml`) with a shared network namespace, and a non-root Kubernetes sketch (`deploy/k8s/`).
 - Go interface contract (`docs/contract.md`, `internal/app/wire.go`, package types).
 - Config loader, proxy core, HTTP server, CLI (`serve`, `validate`, `status`, `doctor`, `keys gen`, `version`).

@@ -1,0 +1,9 @@
+# syntax=docker/dockerfile:1
+# Context is assembled by goreleaser: $TARGETPLATFORM/emgp-gateway is the
+# static binary already built with CGO_ENABLED=0. Do not compile in this image.
+FROM gcr.io/distroless/static-debian12:nonroot
+ARG TARGETPLATFORM
+COPY --chmod=755 ${TARGETPLATFORM}/emgp-gateway /emgp-gateway
+USER nonroot:nonroot
+ENTRYPOINT ["/emgp-gateway"]
+CMD ["--help"]

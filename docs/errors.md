@@ -6,7 +6,7 @@ Machine-readable `gwerr.Error` reasons. `mcp.WriteError` puts `reason`, `hint`, 
 
 ## request_too_large
 
-HTTP 413, JSON-RPC `-32600`. The body exceeded `limits.max_request_bytes`. Nothing is sent upstream.
+HTTP 413, JSON-RPC `-32600`. The body exceeded `limits.max_request_bytes`. Nothing is sent upstream. The audit event still records `rpc_id` when that field was fully present in the bytes read before the limit.
 
 ## parse_error
 

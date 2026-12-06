@@ -42,7 +42,7 @@ make test
 make conformance
 ```
 
-`make conformance` builds the gateway and the suite runner, starts the fixture and test authority on loopback, starts the gateway on `127.0.0.1:8080`, mints short-lived tokens, runs the suite, then `tools/conformance-gate`.
+`make conformance` builds the gateway and the suite runner, starts the fixture and test authority on loopback, starts the gateway on `127.0.0.1:8080`, mints short-lived tokens, runs the suite, then `tools/conformance-gate`. The gate checks the ledger. With `--audit artifacts/audit.jsonl` it also requires each denial id already in the ledger to have one matching deny event, and it rejects a JWT-shaped string in that file.
 
 One test:
 
@@ -77,6 +77,7 @@ See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contra
 | `make fuzz-smoke` | 20s fuzz on parsers |
 | `make conformance` | Full suite + gate |
 | `make dev` | Fixture + authority + gateway on loopback |
+| `make release-snapshot` | Local goreleaser snapshot (no sign, no publish) |
 
 ## CLI
 

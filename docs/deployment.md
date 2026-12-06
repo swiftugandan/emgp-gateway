@@ -32,6 +32,12 @@ docker compose -f deploy/compose.yaml up
 
 Compose is the one-command path. It mounts [examples/gateway.json](../examples/gateway.json), which listens on `127.0.0.1`, sets `resource` to `http://127.0.0.1:8080/mcp`, and references secrets by environment variable.
 
+## Release
+
+`make release-snapshot` builds linux and darwin binaries, checksums, SPDX SBOMs and local images. It does not sign and does not publish.
+
+`.github/workflows/release.yml` runs only on a `v*.*.*` tag. It publishes `ghcr.io/swiftugandan/emgp-gateway` (linux amd64 and arm64) and signs the checksum file and image with keyless cosign. Pull requests never push that tag.
+
 ## Loopback constraint
 
 The conformance authority refuses non-loopback binds without TLS and an admin token. The runner refuses non-loopback HTTP. `make dev` and `make conformance` run fixture, authority and gateway as native processes on loopback.
