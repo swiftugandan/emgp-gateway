@@ -38,6 +38,8 @@ Protocol reasons (`header_missing`, `header_mismatch`, `unsupported_protocol_ver
 
 <!-- owner: B -->
 
+Operator guide: [auth.md](auth.md).
+
 ## missing_token
 
 HTTP 401, JSON-RPC `-32001`. No `Authorization: Bearer` header. `WWW-Authenticate` is `Bearer resource_metadata="<url>"`. Nothing is sent upstream.
