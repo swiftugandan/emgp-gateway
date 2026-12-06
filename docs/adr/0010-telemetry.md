@@ -1,6 +1,6 @@
 # ADR-0010: Telemetry
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -15,4 +15,4 @@ Never log tokens, `Authorization` headers, bodies, arguments or cursors.
 
 ## Consequences
 
-A log-capture test greps for a minted token and must not find it.
+A log-capture test greps for a minted token and must not find it. The Prometheus text registry is in `internal/telemetry`. Families: `emgp_requests_total{route,method,outcome,reason}`, `emgp_request_duration_seconds`, `emgp_upstream_duration_seconds`, `emgp_jwks_refresh_total`, `emgp_audit_write_failures_total`. `contrib/otel` is not in the tree at M1.

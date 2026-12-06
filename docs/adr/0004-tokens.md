@@ -1,6 +1,6 @@
 # ADR-0004: Tokens
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -13,4 +13,4 @@ Validate JWT access tokens against trusted authorization-server JWKS. Never forw
 
 ## Consequences
 
-Workstream B implements compact JWS verification. F0 ships `none` so CORE tests can pass against the fixture. CI later uses a runtime-generated static token.
+Compact JWS verification lives in `internal/identity/jwt`. CI uses a runtime-generated static upstream token so AUTHN-01 can prove the inbound bearer is not forwarded.
