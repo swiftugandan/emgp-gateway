@@ -55,7 +55,23 @@ Protocol fields: `protocol.supported_versions`, `protocol.allow_legacy_clients`.
 
 <!-- owner: B -->
 
-Auth fields: `auth.mode`, `authorization_servers`, `accepted_algs`, `require_typ`, `clock_skew`, `jwks_min_refresh`, `revocation` (reserved). Credential types: `none`, `static`, `oauth_client_credentials`.
+## Auth
+
+- `auth.mode`: `jwt` (default) or `none`. `none` leaves callers anonymous.
+- `auth.authorization_servers`: trusted issuers and their `jwks_uri`. JWKS is fetched from these URLs only (no redirects, 1 MiB cap, TLS except loopback). The IdP issuer (`…/idp`) is not listed and is not trusted for resource tokens.
+- `auth.accepted_algs`: `RS256` and `ES256` only. `none` and HMAC algorithms are rejected.
+- `auth.require_typ`: `at+jwt`. A raw ID-JAG (`oauth-id-jag+jwt`) is `invalid_token`.
+- `auth.clock_skew`: applied to `exp`, `nbf` and `iat`. Default `60s`.
+- `auth.jwks_min_refresh`: an unknown `kid` triggers one fetch after this interval, then rejection. Other keys are never tried. Default `30s`.
+- `auth.revocation` is reserved (AUTHZ-06) and unused in M1.
+
+`servers[].resource` is the canonical audience and the RFC 9728 `resource` value. It is not the listen address.
+
+RFC 9728 metadata is served at `GET /.well-known/oauth-protected-resource{servers[].path}` with `authorization_servers` from the trusted issuers, `scopes_supported` from the route, and `bearer_methods_supported: ["header"]`.
+
+Missing bearer → 401 `missing_token` with `WWW-Authenticate: Bearer resource_metadata="…"`. Failed JWT validation → 401 `invalid_token`. Lacking scope → 403 `insufficient_scope` (workstream B authorizer).
+
+Upstream credential types: `none`, `static`, `oauth_client_credentials`. CI uses `static` with runtime `EMGP_UPSTREAM_TOKEN` so AUTHN-01 can prove the inbound bearer is not forwarded. `static` and `oauth_client_credentials` are implemented in #24.
 
 <!-- owner: C -->
 
