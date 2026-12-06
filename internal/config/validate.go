@@ -44,17 +44,7 @@ func (c *Config) Validate() error {
 	for i := range c.Servers {
 		validateRoute(&errs, i, &c.Servers[i], ids, paths)
 	}
-	switch c.State.Tasks.Store {
-	case "memory", "":
-	default:
-		errs = append(errs, FieldError{Path: "state.tasks.store", Message: "unsupported store " + c.State.Tasks.Store, Hint: "M1 supports \"memory\" only."})
-	}
-	if c.State.Tasks.MaxTTL <= 0 {
-		errs = append(errs, FieldError{Path: "state.tasks.max_ttl", Message: "must be a positive duration", Hint: "Use \"24h\"."})
-	}
-	if c.State.Events.CursorTTL <= 0 {
-		errs = append(errs, FieldError{Path: "state.events.cursor_ttl", Message: "must be a positive duration", Hint: "Use \"24h\"."})
-	}
+	validateState(&errs, c)
 	switch c.Audit.Sink {
 	case "stdout", "file":
 	default:
@@ -98,37 +88,6 @@ func validateAdmin(errs *FieldErrors, a Admin) {
 	}
 	if a.TLSCertFile == "" || a.TLSKeyFile == "" {
 		*errs = append(*errs, FieldError{Path: "admin.tls_cert_file", Message: "TLS is required for a non-loopback admin listener", Hint: "Set admin.tls_cert_file and admin.tls_key_file."})
-	}
-}
-
-func validateAuth(errs *FieldErrors, a Auth) {
-	switch a.Mode {
-	case "jwt", "none":
-	default:
-		*errs = append(*errs, FieldError{Path: "auth.mode", Message: "must be jwt or none", Hint: "Use \"jwt\" for the conformance harness."})
-	}
-	if a.Mode == "none" {
-		return
-	}
-	if len(a.AuthorizationServers) == 0 {
-		*errs = append(*errs, FieldError{Path: "auth.authorization_servers", Message: "must contain at least one issuer", Hint: "Add issuer and jwks_uri for the trusted authorization server."})
-	}
-	for i, as := range a.AuthorizationServers {
-		prefix := pathf("auth.authorization_servers[%d]", i)
-		validateAbsURL(errs, prefix+".issuer", as.Issuer, true)
-		validateAbsURL(errs, prefix+".jwks_uri", as.JWKSURI, false)
-	}
-	for i, alg := range a.AcceptedAlgs {
-		u := strings.ToUpper(alg)
-		if u == "NONE" || strings.HasPrefix(u, "HS") {
-			*errs = append(*errs, FieldError{Path: pathf("auth.accepted_algs[%d]", i), Message: "alg " + alg + " is not allowed", Hint: "Allow only RS256 and ES256."})
-		}
-	}
-	if a.ClockSkew < 0 {
-		*errs = append(*errs, FieldError{Path: "auth.clock_skew", Message: "must not be negative", Hint: "Use \"60s\"."})
-	}
-	if a.JWKSMinRefresh < 0 {
-		*errs = append(*errs, FieldError{Path: "auth.jwks_min_refresh", Message: "must not be negative", Hint: "Use \"30s\"."})
 	}
 }
 
