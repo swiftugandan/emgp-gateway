@@ -38,11 +38,37 @@ Protocol reasons (`header_missing`, `header_mismatch`, `unsupported_protocol_ver
 
 <!-- owner: B -->
 
-Identity reasons (`missing_token`, `invalid_token`, `insufficient_scope`) are added by workstream B.
+Operator guide: [auth.md](auth.md).
+
+## missing_token
+
+HTTP 401, JSON-RPC `-32001`. No `Authorization: Bearer` header. `WWW-Authenticate` is `Bearer resource_metadata="<url>"`. Nothing is sent upstream.
+
+## invalid_token
+
+HTTP 401, JSON-RPC `-32001`. The bearer token failed JWT validation (malformed, wrong `typ`, untrusted `iss`, wrong `aud`, expired, unknown `kid`, bad signature). `WWW-Authenticate` includes `error="invalid_token"` and `resource_metadata`. Nothing is sent upstream.
+
+## insufficient_scope
+
+HTTP 403, JSON-RPC `-32003`. The principal is authenticated but lacks a required scope. `WWW-Authenticate` includes `error="insufficient_scope"` and `scope`. `error.data.required_scopes` lists the scopes. Nothing is sent upstream.
 
 <!-- owner: C -->
 
-Extension reasons (`task_not_owned`, `cursor_not_owned`, `invalid_cursor`, `unsafe_resource_uri`) are added by workstream C.
+## task_not_owned
+
+HTTP 403, JSON-RPC `-32003`. `tasks/get`, `tasks/update` or `tasks/cancel` named a task this principal does not own, or a task the gateway has no record of. Both cases use this reason so a caller cannot probe whether a task id exists. Nothing is sent upstream. Task ids are never rewritten.
+
+## cursor_not_owned
+
+HTTP 403, JSON-RPC `-32003`. `events/poll` presented a sealed cursor bound to a different principal. Nothing is sent upstream.
+
+## invalid_cursor
+
+HTTP 400, JSON-RPC `-32602`. `events/poll` presented a cursor that is malformed, forged or expired. A null or missing cursor is forwarded as is. Nothing is sent upstream for a bad cursor.
+
+## unsafe_resource_uri
+
+HTTP 400, JSON-RPC `-32602`. `resources/read` or `skills/get` named a URI with `.` or `..` segments (including percent-encoded forms), encoded `/` or `\`, a backslash, a NUL or control character, or more than 2048 bytes. Nothing is sent upstream. Skill bodies and digests are not rewritten.
 
 <!-- owner: D -->
 
