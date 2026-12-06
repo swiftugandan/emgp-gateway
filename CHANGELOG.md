@@ -7,7 +7,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
-## [0.1.0-rc.1] - TBD
+## [0.1.0-rc.1] - 2026-12-06
 
 First M1 release candidate. `make conformance` is 37 PASS, 0 pending, 14 SKIP against EMGP suite v0.3.0. This is not a certification. See [docs/releases/v0.1.0-rc.1.md](docs/releases/v0.1.0-rc.1.md).
 
