@@ -24,6 +24,7 @@ lint:
 fuzz-smoke:
 	$(GO) test ./internal/mcp -fuzz=FuzzParseRequest -fuzztime=20s
 	$(GO) test ./internal/config -fuzz=FuzzLoadConfig -fuzztime=20s
+	$(GO) test ./internal/protocol -fuzz=FuzzTransportHeaders -fuzztime=20s
 	$(GO) test ./internal/identity/jwt -fuzz=FuzzParseJWT -fuzztime=20s
 	$(GO) test ./internal/identity/jwks -fuzz=FuzzParseJWKS -fuzztime=20s
 
@@ -36,8 +37,9 @@ dev: build
 docs:
 	@ls docs docs/adr
 
+# Dry run. --snapshot already skips publish; --skip=sign avoids keyless cosign (no OIDC).
 release-snapshot:
-	goreleaser release --snapshot --clean
+	goreleaser release --snapshot --clean --skip=sign,publish
 
 verify-suite:
 	bash scripts/verify-suite.sh

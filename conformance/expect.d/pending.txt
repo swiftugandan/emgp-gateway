@@ -1,11 +1,1 @@
 # Runnable IDs not yet owned by a merged workstream. FAIL or SKIP here is allowed.
-# Workstream A
-CORE-01	A protocol version enforcement
-CORE-03	A two-replica harness
-CORE-05	A Mcp-Method consistency
-CORE-13	A protocol header vs _meta
-CORE-14	A missing MCP-Protocol-Version
-CORE-15	A missing Mcp-Method
-CORE-16	A missing Mcp-Name
-CORE-17	A Mcp-Name vs params.name
-CORE-18	A Mcp-Name vs params.uri

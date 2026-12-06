@@ -1,0 +1,9 @@
+Usage: emgp-gateway status -c FILE [--json]
+Print listen addresses, routes and the config digest as a table.
+Colour is used only when stdout is a TTY, and never with --json.
+When a gateway is reachable on admin.addr, values come from
+GET /admin/v1/status. Otherwise the table is the config file
+and is marked not live. JWKS fetch times are shown only when
+the admin API reports them; they are never invented.
+
+Example: emgp-gateway status -c gateway.json

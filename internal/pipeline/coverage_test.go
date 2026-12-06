@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/swiftugandan/emgp-gateway/internal/audit"
 	"github.com/swiftugandan/emgp-gateway/internal/authz"
 	"github.com/swiftugandan/emgp-gateway/internal/config"
 	"github.com/swiftugandan/emgp-gateway/internal/gwerr"
@@ -102,6 +103,7 @@ func TestAuthenticateSetsPrincipalAndTrace(t *testing.T) {
 }
 
 func TestAuthenticateError(t *testing.T) {
+	sink := &recordingSink{}
 	c := newChain(t, pipeline.ChainOptions{
 		Stages: []pipeline.Stage{
 			pipeline.AuthenticateStage{Auth: testutil.FakeAuthenticator{Err: &gwerr.Error{
@@ -109,11 +111,19 @@ func TestAuthenticateError(t *testing.T) {
 			}}},
 		},
 		Forwarder: &fakeForwarder{},
+		Audit:     sink,
 	})
 	rr := httptest.NewRecorder()
-	c.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/mcp", rpcBody("1", "tools/list")))
+	c.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/mcp", rpcBody("authn-02-expired", "tools/list")))
 	if rr.Code != http.StatusUnauthorized {
 		t.Fatal(rr.Code)
+	}
+	if len(sink.events) != 1 {
+		t.Fatalf("audit events %d", len(sink.events))
+	}
+	ev := sink.events[0]
+	if ev.RPCID != "authn-02-expired" || ev.Reason != "invalid_token" || ev.UpstreamCalled || ev.Outcome != audit.OutcomeDeny {
+		t.Fatalf("audit = %+v", ev)
 	}
 }
 

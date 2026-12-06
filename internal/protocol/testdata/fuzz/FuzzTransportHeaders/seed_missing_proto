@@ -1,0 +1,8 @@
+go test fuzz v1
+string("")
+string("tools/list")
+string("")
+bool(false)
+bool(true)
+bool(false)
+[]byte("{\"jsonrpc\":\"2.0\",\"id\":\"1\",\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\"}}}")

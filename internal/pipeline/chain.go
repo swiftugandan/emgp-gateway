@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -144,6 +145,12 @@ func (c *Chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
+			// The limit fires before parse. The id is usually in the prefix
+			// already read; keep it so a denial can be matched by rpc_id.
+			// The partial body is not stored.
+			if id := rpcIDFromPrefix(body); id != nil {
+				ex.Req = &mcp.Request{ID: id}
+			}
 			c.finish(ctx, w, ex, start, gwerr.RequestTooLarge(), "read", string(gwerr.ReasonRequestTooLarge))
 			return
 		}
@@ -152,6 +159,11 @@ func (c *Chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := c.runPhase(ctx, ex, PhaseAuthenticate); err != nil {
+		// Auth runs before parse (bearer is on the request). Keep jsonrpc
+		// id from the already-read body so --audit can match by rpc_id.
+		if id := extractID(body); len(id) > 0 && string(bytes.TrimSpace(id)) != "null" {
+			ex.Req = &mcp.Request{ID: id}
+		}
 		c.finish(ctx, w, ex, start, err, stageName(err, "authenticate"), reasonOf(err))
 		return
 	}
@@ -203,16 +215,19 @@ func (c *Chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := mcp.WriteResponse(w, resp); err != nil {
-		c.logger.Error("write response", "err", err, "request_id", ex.RequestID)
-		c.emitAudit(ctx, ex, start, audit.OutcomeError, "write_failed", "write", http.StatusOK, 0)
-		return
-	}
 	status := http.StatusOK
 	if resp != nil && resp.HTTPStatus != 0 {
 		status = resp.HTTPStatus
 	}
-	c.emitAudit(ctx, ex, start, audit.OutcomeAllow, "", "forwarder", status, 0)
+	// Emit before the client response so a sink error can still become 503.
+	if err := c.emitAudit(ctx, ex, start, audit.OutcomeAllow, "", "forwarder", status, 0); err != nil {
+		c.writeAuditUnavailable(w, ex, start)
+		return
+	}
+	if err := mcp.WriteResponse(w, resp); err != nil {
+		c.logger.Error("write response", "err", err, "request_id", ex.RequestID)
+		return
+	}
 	c.observe(ex, "allow", "", start)
 }
 
@@ -245,25 +260,38 @@ func (c *Chain) finish(ctx context.Context, w http.ResponseWriter, ex *Exchange,
 		}
 		ge = gwerr.Internal(se.err)
 	}
+	outcome := audit.OutcomeDeny
+	if ge.HTTPStatus >= 500 {
+		outcome = audit.OutcomeError
+	}
+	if err := c.emitAudit(ctx, ex, start, outcome, string(ge.Reason), stage, ge.HTTPStatus, ge.RPCCode); err != nil {
+		c.writeAuditUnavailable(w, ex, start)
+		return
+	}
 	var id json.RawMessage
 	if ex.Req != nil {
 		id = ex.Req.ID
 	}
 	mcp.WriteError(w, id, ex.RequestID, ge)
-	outcome := audit.OutcomeDeny
-	if ge.HTTPStatus >= 500 {
-		outcome = audit.OutcomeError
-	}
-	c.emitAudit(ctx, ex, start, outcome, string(ge.Reason), stage, ge.HTTPStatus, ge.RPCCode)
 	if reason == "" {
 		reason = string(ge.Reason)
 	}
 	c.observe(ex, string(outcome), reason, start)
 }
 
-func (c *Chain) emitAudit(ctx context.Context, ex *Exchange, start time.Time, outcome audit.Outcome, reason, stage string, httpStatus, rpcCode int) {
+func (c *Chain) writeAuditUnavailable(w http.ResponseWriter, ex *Exchange, start time.Time) {
+	ge := gwerr.AuditUnavailable()
+	var id json.RawMessage
+	if ex.Req != nil {
+		id = ex.Req.ID
+	}
+	mcp.WriteError(w, id, ex.RequestID, ge)
+	c.observe(ex, string(audit.OutcomeError), string(ge.Reason), start)
+}
+
+func (c *Chain) emitAudit(ctx context.Context, ex *Exchange, start time.Time, outcome audit.Outcome, reason, stage string, httpStatus, rpcCode int) error {
 	if c.audit == nil {
-		return
+		return nil
 	}
 	ev := audit.Event{
 		Time:           time.Now().UTC(),
@@ -308,7 +336,9 @@ func (c *Chain) emitAudit(ctx context.Context, ex *Exchange, start time.Time, ou
 		if c.auditFailures != nil {
 			c.auditFailures.Add(1)
 		}
+		return err
 	}
+	return nil
 }
 
 func (c *Chain) observe(ex *Exchange, outcome, reason string, start time.Time) {
@@ -373,6 +403,41 @@ func traceIDFromHeader(tp string) string {
 		return parts[1]
 	}
 	return ""
+}
+
+// rpcIDFromPrefix reads a top-level JSON-RPC id from b, including when b was
+// cut off by MaxBytesReader. A full unmarshal fails on a truncated object; a
+// token walk still returns id when that field was fully read.
+func rpcIDFromPrefix(b []byte) json.RawMessage {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	tok, err := dec.Token()
+	if err != nil || tok != json.Delim('{') {
+		return nil
+	}
+	for {
+		keyTok, err := dec.Token()
+		if err != nil {
+			return nil
+		}
+		if keyTok == json.Delim('}') {
+			return nil
+		}
+		key, ok := keyTok.(string)
+		if !ok || key == "" {
+			return nil
+		}
+		if key == "id" {
+			var raw json.RawMessage
+			if err := dec.Decode(&raw); err != nil || string(bytes.TrimSpace(raw)) == "null" {
+				return nil
+			}
+			return append(json.RawMessage(nil), raw...)
+		}
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			return nil
+		}
+	}
 }
 
 func extractID(b []byte) json.RawMessage {

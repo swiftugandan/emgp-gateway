@@ -1,6 +1,6 @@
 # ADR-0006: Event isolation
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -13,4 +13,4 @@ HMAC-seal cursors with a key ring from `EMGP_CURSOR_KEYS`. Payload binds route, 
 
 ## Consequences
 
-Workstream C implements `ec1.<kid>.<payload>.<mac>`. F0 forwards events unchanged so EVENT-01 passes.
+The sealed form is `ec1.<kid>.<payload>.<mac>`. The sealer lives in `internal/ext/events`.
