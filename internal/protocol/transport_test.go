@@ -445,13 +445,13 @@ func TestHappyPathForwards(t *testing.T) {
 	}
 }
 
-func TestDiscoverStubDoesNotBuffer(t *testing.T) {
+func TestDiscoverFilterBuffersDiscoverOnly(t *testing.T) {
 	h := protocol.NewDiscoverFilter(&config.Route{ID: "r"})
 	if h.Name() != "protocol.discover" {
 		t.Fatal(h.Name())
 	}
-	if h.Applies(&pipeline.Exchange{Req: rpc("server/discover", nil)}) {
-		t.Fatal("discover stub must not force buffer")
+	if h.Applies(&pipeline.Exchange{Req: rpc("tools/list", nil)}) {
+		t.Fatal("must not buffer tools/list")
 	}
 }
 
