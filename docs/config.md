@@ -86,3 +86,15 @@ Upstream credential types: `none`, `static`, `oauth_client_credentials`. CI uses
 <!-- owner: D -->
 
 `audit`, `telemetry`, `log`, admin listener token and TLS.
+
+`telemetry.metrics` is a bool, default false. When true, admin `/metrics` serves a Prometheus text registry (stdlib, no client library). These families are present at zero before any traffic:
+
+- `emgp_requests_total{route,method,outcome,reason}`
+- `emgp_request_duration_seconds` (histogram, labels `route` and `method`)
+- `emgp_upstream_duration_seconds{route}`
+- `emgp_jwks_refresh_total{issuer,result}`
+- `emgp_audit_write_failures_total`
+
+When false, observations are dropped and `/metrics` stays empty.
+
+`telemetry.tracing` defaults to `w3c`. That mode forwards a valid inbound `traceparent` (`00-{32 hex}-{16 hex}-{flags}`) unchanged and generates one in that form when the header is missing or invalid. Any other value disables propagation.

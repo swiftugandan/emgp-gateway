@@ -1,6 +1,6 @@
 # Deployment
 
-F0 ships a static binary and a distroless image. Compose and Kubernetes examples land in workstream D.
+F0 ships a static binary and a distroless image. The Compose quickstart is [../deploy/compose.yaml](../deploy/compose.yaml). A non-root Kubernetes sketch is [../deploy/k8s/](../deploy/k8s/). Neither is a certification.
 
 ## Binary
 
@@ -26,6 +26,12 @@ docker run --rm emgp-gateway version
 
 The image runs as non-root. Mount a config file and pass `-c`.
 
+```sh
+docker compose -f deploy/compose.yaml up
+```
+
+Compose is the one-command path. It mounts [examples/gateway.json](../examples/gateway.json), which listens on `127.0.0.1`, sets `resource` to `http://127.0.0.1:8080/mcp`, and references secrets by environment variable.
+
 ## Release
 
 `make release-snapshot` builds linux and darwin binaries, checksums, SPDX SBOMs and local images. It does not sign and does not publish.
@@ -34,4 +40,6 @@ The image runs as non-root. Mount a config file and pass `-c`.
 
 ## Loopback constraint
 
-The conformance authority refuses non-loopback binds without TLS and an admin token. `make dev` and `make conformance` run fixture, authority and gateway as native processes on loopback. Docker Compose must share one network namespace (workstream D).
+The conformance authority refuses non-loopback binds without TLS and an admin token. The runner refuses non-loopback HTTP. `make dev` and `make conformance` run fixture, authority and gateway as native processes on loopback.
+
+Compose does the same thing in one network namespace: `fixture`, `authority` and `print-client-config` set `network_mode: service:gateway`, so `127.0.0.1` is the gateway's loopback. Host ports 8080 and 9090 are published on that service. See [../deploy/README.md](../deploy/README.md).
