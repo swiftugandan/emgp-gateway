@@ -116,6 +116,24 @@ func TestParseSkipsOctAndMissingKid(t *testing.T) {
 	}
 }
 
+func TestParseSkipsOffCurveEC(t *testing.T) {
+	off := map[string]any{
+		"kty": "EC", "use": "sig", "alg": "ES256", "kid": "off", "crv": "P-256",
+		"x": b64(big.NewInt(1).Bytes()),
+		"y": b64(big.NewInt(1).Bytes()),
+	}
+	set, err := jwks.Parse(marshalJWKS(t, off, rsaJWK("ok")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set.Len() != 1 {
+		t.Fatalf("len %d", set.Len())
+	}
+	if _, ok := set.Key("off"); ok {
+		t.Fatal("accepted off-curve point")
+	}
+}
+
 func TestParseRejectsSmallRSA(t *testing.T) {
 	n := new(big.Int).Lsh(big.NewInt(1), 1023)
 	key := map[string]any{

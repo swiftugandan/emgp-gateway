@@ -145,7 +145,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte("ok\n"))
 }
 
-func (s *Server) handleReady(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
 	if !s.ready.Load() {
 		http.Error(w, "not ready", http.StatusServiceUnavailable)
 		return
@@ -156,7 +156,7 @@ func (s *Server) handleReady(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	for _, route := range cfg.Servers {
-		if err := tcpReachable(route.Upstream.URL, 2*time.Second); err != nil {
+		if err := tcpReachable(r.Context(), route.Upstream.URL, 2*time.Second); err != nil {
 			http.Error(w, "upstream tcp not reachable", http.StatusServiceUnavailable)
 			return
 		}
@@ -166,7 +166,7 @@ func (s *Server) handleReady(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte("ready\n"))
 }
 
-func tcpReachable(raw string, timeout time.Duration) error {
+func tcpReachable(ctx context.Context, raw string, timeout time.Duration) error {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return err
@@ -179,7 +179,10 @@ func tcpReachable(raw string, timeout time.Duration) error {
 			host = net.JoinHostPort(u.Hostname(), "80")
 		}
 	}
-	c, err := net.DialTimeout("tcp", host, timeout)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	var d net.Dialer
+	c, err := d.DialContext(ctx, "tcp", host)
 	if err != nil {
 		return err
 	}
@@ -200,7 +203,7 @@ func (s *Server) adminAPI() *admin.Handler {
 			return (*p).AuditReader()
 		},
 		Probe: func(raw string) (bool, string) {
-			if err := tcpReachable(raw, 500*time.Millisecond); err != nil {
+			if err := tcpReachable(context.Background(), raw, 500*time.Millisecond); err != nil {
 				return false, "tcp dial failed"
 			}
 			return true, ""

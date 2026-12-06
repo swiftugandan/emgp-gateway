@@ -289,26 +289,12 @@ func writeStatusJSON(w io.Writer, v statusView) int {
 		Routes:       make([]statusJSONRoute, 0, len(v.Routes)),
 	}
 	for _, r := range v.Routes {
-		item := statusJSONRoute{
-			ID:         r.ID,
-			Path:       r.Path,
-			Resource:   r.Resource,
-			Upstream:   r.Upstream,
-			Origin:     r.Origin,
-			Reachable:  r.Reachable,
-			LastError:  r.LastError,
-			Extensions: r.Extensions,
-		}
-		out.Routes = append(out.Routes, item)
+		out.Routes = append(out.Routes, statusJSONRoute(r))
 	}
 	if len(v.Issuers) > 0 {
 		auth := &statusJSONAuth{Issuers: make([]statusJSONIssuer, 0, len(v.Issuers))}
 		for _, is := range v.Issuers {
-			auth.Issuers = append(auth.Issuers, statusJSONIssuer{
-				Issuer:        is.Issuer,
-				JWKSFetchedAt: is.JWKSFetchedAt,
-				KeyIDs:        is.KeyIDs,
-			})
+			auth.Issuers = append(auth.Issuers, statusJSONIssuer(is))
 		}
 		out.Auth = auth
 	}

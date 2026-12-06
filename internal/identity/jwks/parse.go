@@ -2,6 +2,7 @@ package jwks
 
 import (
 	"crypto"
+	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rsa"
@@ -131,13 +132,32 @@ func publicKey(k jwk) (crypto.PublicKey, error) {
 		if err != nil {
 			return nil, fail(KindMalformed, "jwks: invalid EC Y")
 		}
-		if !elliptic.P256().IsOnCurve(x, y) {
+		if !p256OnCurve(x, y) {
 			return nil, fail(KindMalformed, "jwks: EC point is not on P-256")
 		}
 		return &ecdsa.PublicKey{Curve: elliptic.P256(), X: x, Y: y}, nil
 	default:
 		return nil, fail(KindMalformed, "jwks: unsupported kty")
 	}
+}
+
+// p256OnCurve reports whether (x, y) is a valid uncompressed P-256 point.
+// crypto/ecdh.NewPublicKey performs the on-curve check that elliptic.IsOnCurve used to.
+func p256OnCurve(x, y *big.Int) bool {
+	if x == nil || y == nil {
+		return false
+	}
+	xb := x.Bytes()
+	yb := y.Bytes()
+	if len(xb) > 32 || len(yb) > 32 {
+		return false
+	}
+	buf := make([]byte, 65)
+	buf[0] = 0x04
+	copy(buf[33-len(xb):33], xb)
+	copy(buf[65-len(yb):65], yb)
+	_, err := ecdh.P256().NewPublicKey(buf)
+	return err == nil
 }
 
 func b64int(s string) (*big.Int, error) {
