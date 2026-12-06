@@ -95,15 +95,35 @@ func longestPrefix(m map[string]config.OpPolicy, uri string) (string, bool) {
 	best := ""
 	found := false
 	for prefix := range m {
-		if prefix == "" {
+		if !uriPrefixMatch(uri, prefix) {
 			continue
 		}
-		if strings.HasPrefix(uri, prefix) && len(prefix) >= len(best) {
+		if !found || len(prefix) > len(best) {
 			best = prefix
 			found = true
 		}
 	}
 	return best, found
+}
+
+// uriPrefixMatch is a URI-path prefix: exact match, or prefix plus '/', '?', or '#'.
+// "file://vault" does not match "file://vault-evil".
+func uriPrefixMatch(uri, prefix string) bool {
+	if prefix == "" || !strings.HasPrefix(uri, prefix) {
+		return false
+	}
+	if len(uri) == len(prefix) {
+		return true
+	}
+	if strings.HasSuffix(prefix, "/") {
+		return true
+	}
+	switch uri[len(prefix)] {
+	case '/', '?', '#':
+		return true
+	default:
+		return false
+	}
 }
 
 func resourceMetadataURL(route *config.Route) string {

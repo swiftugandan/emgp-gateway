@@ -98,6 +98,16 @@ func TestOverrides(t *testing.T) {
 	if err := a.Authorize(context.Background(), alice("mcp:vault"), authz.Operation{Method: "resources/read", Name: "file://vault/a"}, rt); err != nil {
 		t.Fatal(err)
 	}
+	if err := a.Authorize(context.Background(), alice("mcp:vault"), authz.Operation{Method: "resources/read", Name: "file://vault-evil/x"}, rt); err == nil {
+		t.Fatal("prefix must not match vault-evil")
+	}
+	rt.Policy.Resources["file://vault"] = config.OpPolicy{Scopes: []string{"mcp:vault-root"}}
+	if err := a.Authorize(context.Background(), alice("mcp:vault-root"), authz.Operation{Method: "resources/read", Name: "file://vault"}, rt); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Authorize(context.Background(), alice("mcp:vault-root"), authz.Operation{Method: "resources/read", Name: "file://vault-evil"}, rt); err == nil {
+		t.Fatal("exact prefix must not match vault-evil")
+	}
 	if err := a.Authorize(context.Background(), alice("mcp:list"), authz.Operation{Method: "tools/list"}, rt); err != nil {
 		t.Fatal(err)
 	}
