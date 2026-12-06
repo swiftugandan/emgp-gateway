@@ -1,2 +1,4 @@
 # Workstream C Stateful extensions.
+TASK-02
 SKILL-02
+EVENT-02
