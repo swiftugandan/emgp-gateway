@@ -1,6 +1,4 @@
 # Runnable IDs not yet owned by a merged workstream. FAIL or SKIP here is allowed.
-# Workstream A
-CORE-03	A two-replica harness
 # Workstream B
 AUTHZ-01	B anonymous protected tool
 AUTHN-08	B RFC 9728 metadata
