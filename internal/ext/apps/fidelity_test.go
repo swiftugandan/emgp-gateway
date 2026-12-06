@@ -162,11 +162,25 @@ func testConfig(t *testing.T, upstream string) *config.Config {
 
 func postMCP(t *testing.T, url, body string) []byte {
 	t.Helper()
+	var env struct {
+		Method string         `json:"method"`
+		Params map[string]any `json:"params"`
+	}
+	if err := json.Unmarshal([]byte(body), &env); err != nil {
+		t.Fatal(err)
+	}
 	req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Mcp-Method", env.Method)
+	req.Header.Set("MCP-Protocol-Version", "2026-07-28")
+	if env.Method == "resources/read" {
+		if uri, ok := env.Params["uri"].(string); ok {
+			req.Header.Set("Mcp-Name", uri)
+		}
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
