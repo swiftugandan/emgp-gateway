@@ -1,11 +1,60 @@
 # emgp-gateway
 
-emgp-gateway is an Apache-2.0 Go MCP gateway. It sits between MCP clients and an upstream MCP server.
+emgp-gateway is an Apache-2.0 Go MCP gateway. It sits between MCP clients and an upstream MCP server. Core packages import the Go standard library and this module only.
 
-- Docs: docs/architecture.md, docs/contract.md, docs/config.md, docs/errors.md, docs/deployment.md, docs/extending.md, docs/observability.md, docs/plan.md
-- Config schema: docs/config.md and internal/config/types.go
-- Error reasons: docs/errors.md
-- Conformance: third_party/emgp-conformance (EMGP suite v0.3.0, MIT, read-only)
-- Honest claim: the M1 target is to pass the 37 runnable tests of EMGP conformance suite v0.3.0. 14 planned tests are not yet automated by the suite. This is not a certification.
+Honest claim: passes the 37 runnable tests of EMGP conformance suite v0.3.0; 14 planned tests are not yet automated by the suite; not a certification. Five of those 37 (AUTHN-00, AUTHZ-CC-02, AUTHZ-EMA-02, AUTHZ-EMA-04, AUTHZ-EMA-05) only exercise the suite's test authority.
 
-Hard rules: never rewrite task IDs; stages and /readyz never POST to upstream /mcp; Mcp-Name only for tools/call, prompts/get, resources/read, tasks/get|update|cancel; resource URI comes from config, not listen.
+Hard rules: never rewrite task IDs; stages and /readyz never POST to upstream /mcp; Mcp-Name only for tools/call, prompts/get, resources/read, tasks/get|update|cancel; resource URI comes from config (servers[].resource), not listen.
+
+## Docs
+
+- README.md
+- AGENTS.md
+- docs/architecture.md
+- docs/contract.md
+- docs/config.md
+- docs/errors.md
+- docs/auth.md
+- docs/extensions.md
+- docs/deployment.md
+- docs/extending.md
+- docs/observability.md
+- docs/plan.md
+- docs/adr/README.md
+- deploy/README.md
+- CONTRIBUTING.md
+- SECURITY.md
+
+## Config schema
+
+- docs/config.md
+- internal/config/types.go
+- examples/gateway.json
+- conformance/gateway.ci.json
+
+## Error reasons
+
+- docs/errors.md
+- internal/gwerr/reasons_core.go
+- internal/gwerr/reasons_protocol.go
+- internal/gwerr/reasons_identity.go
+- internal/gwerr/reasons_extensions.go
+- internal/gwerr/reasons_audit.go
+
+## Conformance
+
+- third_party/emgp-conformance (EMGP suite v0.3.0, MIT, read-only)
+- third_party/emgp-conformance/UPSTREAM.md
+- conformance/expect.d/
+- conformance/harness.sh
+- tools/conformance-gate/
+
+## Commands
+
+make build
+make test
+make lint
+make fuzz-smoke
+make conformance
+make conformance ONLY=CORE-17
+make dev

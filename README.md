@@ -6,13 +6,15 @@
 
 Go MCP gateway. It sits between MCP clients and an upstream MCP server and enforces authentication, authorization and transport rules on the way through.
 
-**Status: Foundation (F0).** The binary runs, `make conformance` is the acceptance gate, and workstreams A–D can code against `docs/contract.md`. This is pre-1.0.
+**Status: pre-1.0.** The binary, Compose quickstart and `make conformance` gate exist on `main`. No tagged release has been published.
 
 ## Conformance
 
-Passes the **13 Foundation tests** of EMGP conformance suite v0.3.0 (MCP baseline `2026-07-28`). The M1 target is the **37 runnable tests**; 14 planned tests are not yet automated by the suite. The suite is not a certification authority. This project is **not** "EMGP certified" and is **not** "fully conformant".
+Passes the 37 runnable tests of EMGP conformance suite v0.3.0; 14 planned tests are not yet automated by the suite; not a certification.
 
-The suite is vendored unmodified in [`third_party/emgp-conformance/`](third_party/emgp-conformance/) (MIT).
+The suite is not a certification authority. This project is **not** "EMGP certified" and is **not** "fully conformant". Five of those 37 (`AUTHN-00`, `AUTHZ-CC-02`, `AUTHZ-EMA-02`, `AUTHZ-EMA-04`, `AUTHZ-EMA-05`) only exercise the suite's test authority.
+
+The suite is vendored unmodified in [`third_party/emgp-conformance/`](third_party/emgp-conformance/) (MIT). The ledger is `conformance/expect.d/` (37 IDs, empty `pending.txt`).
 
 ## Quickstart
 
@@ -28,7 +30,7 @@ docker compose -f deploy/compose.yaml up
 
 That builds the gateway and the vendored conformance suite, starts the fixture and the non-production test authority in the gateway's network namespace, and prints a ready-to-paste MCP client config. Secrets are generated when the stack starts. They are not in this repository. [deploy/README.md](deploy/README.md) explains why fixture, authority and the printer share that namespace.
 
-This command does not run the conformance suite. The project is **not** "EMGP certified" and is **not** "fully conformant".
+This command does not run the conformance suite. The compose authority is a loopback test fixture. Use it for local testing only.
 
 ### From source
 
@@ -42,36 +44,46 @@ make test
 make conformance
 ```
 
-`make conformance` builds the gateway and the suite runner, starts the fixture and test authority on loopback, starts the gateway on `127.0.0.1:8080`, mints short-lived tokens, runs the suite, then `tools/conformance-gate`. The gate checks the ledger. With `--audit artifacts/audit.jsonl` it also requires each denial id already in the ledger to have one matching deny event, and it rejects a JWT-shaped string in that file.
+`make conformance` builds the gateway and the suite runner, starts the fixture on `127.0.0.1:8091`, the authority on `127.0.0.1:8092`, and the gateway on `127.0.0.1:8080` (plus `127.0.0.1:8081` because `REPLICAS` defaults to 2), mints short-lived tokens, runs the suite, then `tools/conformance-gate`. The gate checks the ledger. It also passes `--audit artifacts/audit.jsonl`, which requires each denial id already in the ledger to have one matching deny event, and rejects a JWT-shaped string in that file.
 
 One test:
 
 ```sh
-make conformance ONLY=CORE-02
+make conformance ONLY=CORE-17
 ```
 
 Local processes without the suite:
 
 ```sh
 make dev
-# gateway :8080  fixture :8091  authority :8092
+# gateway :8080  fixture :8091  authority :8092  admin :9090
 ./bin/emgp-gateway validate -c conformance/gateway.ci.json
 ```
 
 ## Design
 
-- Go standard library only in the core. Optional integrations live under `contrib/`.
+- Go standard library only in the core. Optional integrations belong in separate modules under `contrib/`. That directory is not in this tree.
 - One linear request pipeline. Stages never call the upstream. `/readyz` is TCP-only.
 - Machine-readable errors (`reason`, `hint`, `docs`, `retryable`).
 - Strict JSON config. Secrets only by environment or file reference.
 
 See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contract.md), [docs/auth.md](docs/auth.md) and [AGENTS.md](AGENTS.md).
 
-## Operations
+## Docs
 
-- [docs/deployment.md](docs/deployment.md): binary, container, Kubernetes, TLS termination, secrets by reference
-- [docs/extending.md](docs/extending.md): adding a Stage, response hook or CredentialSource
-- [docs/observability.md](docs/observability.md): logs, metrics, traces, audit
+| Document | Contents |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Pipeline, listeners, dependency rule |
+| [docs/contract.md](docs/contract.md) | Go interfaces |
+| [docs/config.md](docs/config.md) | Config schema |
+| [docs/errors.md](docs/errors.md) | `gwerr` reasons |
+| [docs/auth.md](docs/auth.md) | Resource-server auth |
+| [docs/extensions.md](docs/extensions.md) | Tasks, skills, events, MCP Apps |
+| [docs/deployment.md](docs/deployment.md) | Binary, container, Compose, Kubernetes |
+| [docs/extending.md](docs/extending.md) | Adding a Stage, Hook or CredentialSource |
+| [docs/observability.md](docs/observability.md) | Logs, metrics, traces, audit |
+| [docs/adr/](docs/adr/) | Architecture decisions |
+| [llms.txt](llms.txt) | Short index for agents |
 
 ## Commands
 
@@ -80,7 +92,7 @@ See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contra
 | `make build` | Static `bin/emgp-gateway` |
 | `make test` | `go test -race ./...` |
 | `make lint` | gofmt, vet, golangci-lint |
-| `make fuzz-smoke` | 20s fuzz on parsers |
+| `make fuzz-smoke` | 20s fuzz on parsers in the Makefile |
 | `make conformance` | Full suite + gate |
 | `make dev` | Fixture + authority + gateway on loopback |
 | `make release-snapshot` | Local goreleaser snapshot (no sign, no publish) |

@@ -1,6 +1,6 @@
 # ADR-0011: Discovery truthfulness
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -13,4 +13,4 @@ F0 passes `server/discover` through so CORE-02 can run. Workstream A adds a disc
 
 ## Consequences
 
-The filter is a response hook. It buffers `server/discover` only. Other methods still stream.
+The filter is `protocol.NewDiscoverFilter`. It is a response hook. It buffers `server/discover` only. Other methods still stream.
