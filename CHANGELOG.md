@@ -17,3 +17,4 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `emgp-gateway doctor -c FILE` prints PASS/FAIL/SKIP checks with hints and exits 1 if any check fails.
 - Vendored EMGP conformance suite v0.3.0 integrity check and `make conformance` harness.
 - Foundation ledger: 13 suite tests in `conformance/expect.d/f0.txt`.
+- Deployment, extending and observability docs (`docs/deployment.md`, `docs/extending.md`, `docs/observability.md`).

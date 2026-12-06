@@ -67,6 +67,12 @@ make dev
 
 See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contract.md), [docs/auth.md](docs/auth.md) and [AGENTS.md](AGENTS.md).
 
+## Operations
+
+- [docs/deployment.md](docs/deployment.md): binary, container, Kubernetes, TLS termination, secrets by reference
+- [docs/extending.md](docs/extending.md): adding a Stage, response hook or CredentialSource
+- [docs/observability.md](docs/observability.md): logs, metrics, traces, audit
+
 ## Commands
 
 | Command | What it does |
