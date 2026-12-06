@@ -1,0 +1,8 @@
+go test fuzz v1
+string("2026-07-28")
+string("resources/read")
+string("echo")
+bool(true)
+bool(true)
+bool(true)
+[]byte("{\"jsonrpc\":\"2.0\",\"id\":\"1\",\"method\":\"tools/call\",\"params\":{\"name\":\"echo\"}}")

@@ -206,6 +206,40 @@ func TestDiscoverDropsEventsWithoutPoll(t *testing.T) {
 	}
 }
 
+func TestDiscoverPassthroughOnBadShape(t *testing.T) {
+	h := protocol.NewDiscoverFilter(allOnRoute())
+	cases := [][]byte{
+		[]byte(`{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete"}}`),
+		[]byte(`{"jsonrpc":"2.0","id":1,"result":{"capabilities":"nope"}}`),
+		[]byte(`{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"tools":{},"extensions":[]}}}`),
+		[]byte(`{"jsonrpc":"2.0","id":1,"error":{"code":-32603,"message":"x"}}`),
+		[]byte(`not-json`),
+	}
+	for i, raw := range cases {
+		resp := &mcp.Response{HTTPStatus: 200, Raw: raw}
+		if err := h.OnResponse(context.Background(), nil, resp); err != nil {
+			t.Fatalf("case %d: %v", i, err)
+		}
+	}
+}
+
+func TestDiscoverEventsDeliveryNotArray(t *testing.T) {
+	h := protocol.NewDiscoverFilter(allOnRoute())
+	resp := &mcp.Response{HTTPStatus: 200, Raw: discoverJSON(map[string]any{
+		"io.modelcontextprotocol/events": map[string]any{"delivery": "sse"},
+	}, "private")}
+	if err := h.OnResponse(context.Background(), nil, resp); err != nil {
+		t.Fatal(err)
+	}
+	result, _, _ := resp.Result()
+	var caps map[string]any
+	_ = json.Unmarshal(result["capabilities"], &caps)
+	ext := caps["extensions"].(map[string]any)
+	if _, ok := ext["io.modelcontextprotocol/events"]; !ok {
+		t.Fatal("events dropped when delivery is not an array")
+	}
+}
+
 func TestDiscoverIgnoresStreamAndEmpty(t *testing.T) {
 	h := protocol.NewDiscoverFilter(allOnRoute())
 	if err := h.OnResponse(context.Background(), nil, nil); err != nil {

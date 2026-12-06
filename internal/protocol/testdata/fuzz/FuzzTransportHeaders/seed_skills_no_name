@@ -1,0 +1,8 @@
+go test fuzz v1
+string("2026-07-28")
+string("skills/get")
+string("")
+bool(true)
+bool(true)
+bool(false)
+[]byte("{\"jsonrpc\":\"2.0\",\"id\":\"1\",\"method\":\"skills/get\",\"params\":{\"uri\":\"skill://x\"}}")

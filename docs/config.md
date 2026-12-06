@@ -51,7 +51,15 @@ Workstreams add validation only in `internal/config/validate_<area>.go`. Changin
 
 <!-- owner: A -->
 
-Protocol fields: `protocol.supported_versions`, `protocol.allow_legacy_clients`. Default `allow_legacy_clients` is false.
+## Protocol
+
+`protocol.supported_versions` is the list copied into `data.supported` on `unsupported_protocol_version`. Each entry must be an MCP protocol date `YYYY-MM-DD`. Include `2026-07-28` for the current suite baseline.
+
+`protocol.allow_legacy_clients` defaults to false. When it is false, a missing `MCP-Protocol-Version` header is `header_missing` (`-32020`). When it is true, clients may omit that header. A present unsupported header is still rejected.
+
+`servers[].resource` is the audience URI. It is not `listen.addr`. A second replica may listen on `127.0.0.1:8081` while `resource` stays `http://127.0.0.1:8080/mcp`. The harness default is `REPLICAS=2`.
+
+`servers[].extensions` controls what `server/discover` may advertise. Disabled Tasks, Skills, UI or Events keys are stripped. Events delivery other than `poll` is removed. `cacheScope` is never changed from `private` to `public`.
 
 <!-- owner: B -->
 
