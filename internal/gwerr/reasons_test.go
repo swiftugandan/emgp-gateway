@@ -2,6 +2,7 @@ package gwerr_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/swiftugandan/emgp-gateway/internal/gwerr"
@@ -33,5 +34,35 @@ func TestCoreConstructors(t *testing.T) {
 	e := gwerr.ParseError(errors.New("x"))
 	if e.Unwrap() == nil {
 		t.Fatal("cause")
+	}
+}
+
+func TestProtocolConstructors(t *testing.T) {
+	missing := gwerr.HeaderMissing(gwerr.HeaderMethod, "tools/list")
+	if missing.RPCCode != gwerr.RPCHeaderMismatch || missing.Reason != gwerr.ReasonHeaderMissing {
+		t.Fatalf("%+v", missing)
+	}
+	if missing.Data["header"] != gwerr.HeaderMethod || missing.Data["expected"] != "tools/list" || missing.Data["received"] != "" {
+		t.Fatalf("%+v", missing.Data)
+	}
+	mismatch := gwerr.HeaderMismatch(gwerr.HeaderProtocolVersion, "2026-07-28", "2025-11-25")
+	if mismatch.Reason != gwerr.ReasonHeaderMismatch || mismatch.RPCCode != -32020 {
+		t.Fatalf("%+v", mismatch)
+	}
+	name := gwerr.HeaderNameMismatch("uri", "file://a", "file://b")
+	if name.Data["header"] != gwerr.HeaderName || !strings.Contains(name.Message, "params.uri") {
+		t.Fatalf("%+v", name)
+	}
+	unsup := gwerr.UnsupportedProtocolVersion("2099-01-01", []string{"2026-07-28"})
+	if unsup.RPCCode != gwerr.RPCUnsupportedProtocolVersion || unsup.Data["requested"] != "2099-01-01" {
+		t.Fatalf("%+v", unsup)
+	}
+	supported, ok := unsup.Data["supported"].([]string)
+	if !ok || len(supported) == 0 {
+		t.Fatalf("supported %v", unsup.Data["supported"])
+	}
+	batch := gwerr.BatchNotSupported()
+	if batch.RPCCode != gwerr.RPCInvalidRequest || batch.Reason != gwerr.ReasonBatchNotSupported {
+		t.Fatalf("%+v", batch)
 	}
 }

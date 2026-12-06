@@ -23,6 +23,7 @@ func (c *Config) Validate() error {
 			errs = append(errs, FieldError{Path: pathf("protocol.supported_versions[%d]", i), Message: "must not be empty", Hint: "Use an MCP protocol date such as 2026-07-28."})
 		}
 	}
+	validateProtocol(&errs, c.Protocol)
 	if c.Limits.MaxRequestBytes <= 0 {
 		errs = append(errs, FieldError{Path: "limits.max_request_bytes", Message: "must be positive", Hint: "Use 1048576 (1 MiB) unless you have a measured reason to change it."})
 	}
