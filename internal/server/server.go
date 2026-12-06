@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/swiftugandan/emgp-gateway/internal/audit"
 	"github.com/swiftugandan/emgp-gateway/internal/config"
 	"github.com/swiftugandan/emgp-gateway/internal/telemetry"
 	"github.com/swiftugandan/emgp-gateway/internal/version"
@@ -27,6 +28,9 @@ type Gateway interface {
 	Handler() http.Handler
 	Close() error
 	MetricsHandler() http.Handler
+	// AuditReader is the in-memory ring, or nil when the sink does not
+	// implement audit.Reader. The admin API calls it per request.
+	AuditReader() audit.Reader
 }
 
 // BuildFunc rebuilds a Gateway after a config reload.

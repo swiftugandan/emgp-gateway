@@ -37,4 +37,7 @@ func TestNewCallsEveryConstructor(t *testing.T) {
 	if a.TaskStore == nil || a.CursorSealer == nil {
 		t.Fatal("extension constructors")
 	}
+	if a.AuditReader() == nil {
+		t.Fatal("audit reader")
+	}
 }

@@ -449,6 +449,76 @@ func Noop() (Metrics, Tracer)
 
 F0 records `emgp_requests_total` and `emgp_request_duration_seconds` on the no-op registry. Workstream D replaces the registry with Prometheus text.
 
+## `internal/server`
+
+```go
+type Gateway interface {
+	Handler() http.Handler
+	Close() error
+	MetricsHandler() http.Handler
+	AuditReader() audit.Reader
+}
+```
+
+`AuditReader` returns the in-memory ring, or nil when the process sink does not implement `audit.Reader`. The admin listener calls it on each request so a reload uses the new ring.
+
+`/admin/v1/*` is only on the admin listener. A loopback `Host` is allowed. Any other host needs `admin.token_env` and TLS, then `Authorization: Bearer` matching that env var. The check is `withAdminGuard`. Handlers in `internal/admin` do not repeat it. A rejected call is plain text, 403 or 401.
+
+## `internal/admin`
+
+JSON only. This package does not serve HTML, and `internal/admin/ui/` is out of scope.
+
+`GET /admin/v1/status` returns:
+
+```json
+{
+  "version": "dev",
+  "commit": "unknown",
+  "started_at": "2026-12-06T18:00:00Z",
+  "config_digest": "<sha256>",
+  "routes": [{
+    "id": "fixture",
+    "path": "/mcp",
+    "resource": "http://127.0.0.1:8080/mcp",
+    "upstream": {"origin": "http://127.0.0.1:8091", "reachable": true},
+    "extensions": ["tasks", "events"]
+  }],
+  "auth": {
+    "issuers": [{
+      "issuer": "http://127.0.0.1:8092/as",
+      "jwks_fetched_at": "",
+      "key_ids": []
+    }]
+  }
+}
+```
+
+`started_at` is RFC3339. `extensions` lists enabled route extensions in the order tasks, skills, ui, events. An enabled flag that is false is omitted. `upstream.origin` is scheme and host, with no userinfo. Reachability is a TCP dial, the same class of check as `/readyz`, and it does not POST to upstream `/mcp`. `last_error` is `tcp dial failed` when the dial fails and is omitted when the dial succeeds. `auth.issuers` is `auth.authorization_servers` in config order. `jwks_fetched_at` is an empty string and `key_ids` is an empty array until workstream B records a JWKS fetch. The response has no credentials, headers, or env values.
+
+`GET /admin/v1/audit?limit=100&outcome=deny&reason=&route=` returns:
+
+```json
+{"events": []}
+```
+
+`events` are `audit.Event` records, newest first. They are the sanitized ring entries and contain no tokens, headers, bodies, arguments, or cursors. `limit` defaults to 100. A value above 1000 is capped at 1000. `outcome` is `allow`, `deny`, `error`, or omitted. `reason` and `route` are exact matches and at most 256 characters. An empty filter field does not filter. A bad query is HTTP 400:
+
+```json
+{"error":"invalid_query","message":"...","hint":"..."}
+```
+
+A nil `AuditReader` returns an empty `events` array and HTTP 200.
+
+`GET /admin/v1/conformance` returns the JSON file at `admin.conformance_report_path` as the response body. HTTP 404 when the path is empty or the file is missing:
+
+```json
+{"error":"not_found","message":"...","hint":"..."}
+```
+
+The body does not include the filesystem path, a token, or the operating-system error text. Before writing, the handler removes JWT-shaped strings, bearer tokens, and the values of secret-named fields (`authorization`, `access_token`, `refresh_token`, `id_token`, `token`, `client_secret`, `password`, `secret`, `api_key`, `apikey`, `private_key`). A file larger than 4 MiB is HTTP 413. Bytes that are not one JSON value are HTTP 500, and none of the file is copied into the response. Both use the same `error` / `message` / `hint` object.
+
+Any method other than GET on these three routes is HTTP 405 with an empty body. `POST /admin/v1/reload` stays `{"ok":true}` and is served by `internal/server`. `/healthz`, `/readyz`, and `/metrics` stay on that mux too.
+
 ## `internal/app/wire.go`
 
 `app.New(cfg *config.Config) (*App, error)` calls, in order:
@@ -461,6 +531,8 @@ F0 records `emgp_requests_total` and `emgp_request_duration_seconds` on the no-o
 6. Per route: `upstreamcred.New`, `proxy.NewForwarder`, `protocol.NewDiscoverFilter`, `pipeline.NewChain`
 
 Further edits to this file still need a contract-change pull request. D-1 wires `audit.New` here.
+
+`func (a *App) AuditReader() audit.Reader` type-asserts `a.Audit`. `audit.New` returns a `Sink` that also implements `Reader`. A sink that does not implement `Reader` yields nil. `wire.go` does not store a second field.
 
 ## Hard rules the contract encodes
 
