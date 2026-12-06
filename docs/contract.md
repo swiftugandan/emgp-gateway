@@ -444,10 +444,11 @@ type Span interface{ SetAttr(k string, v any); End(err error) }
 type Tracer interface{ Start(ctx context.Context, name string) (context.Context, Span) }
 
 func NewLogger(cfg config.Log) *slog.Logger
+func New(cfg config.Telemetry) (Metrics, Tracer)
 func Noop() (Metrics, Tracer)
 ```
 
-F0 records `emgp_requests_total` and `emgp_request_duration_seconds` on the no-op registry. Workstream D replaces the registry with Prometheus text.
+`New` returns a stdlib Prometheus text registry when `telemetry.metrics` is true and no-op metrics otherwise. The registry pre-registers `emgp_requests_total`, `emgp_request_duration_seconds`, `emgp_upstream_duration_seconds`, `emgp_jwks_refresh_total` and `emgp_audit_write_failures_total`. The tracer propagates W3C `traceparent` when `telemetry.tracing` is `w3c` or empty. `Noop` remains for tests.
 
 ## `internal/server`
 
@@ -523,7 +524,7 @@ Any method other than GET on these three routes is HTTP 405 with an empty body. 
 
 `app.New(cfg *config.Config) (*App, error)` calls, in order:
 
-1. `telemetry.NewLogger`, `telemetry.Noop`, `audit.New`
+1. `telemetry.NewLogger`, `telemetry.New`, `audit.New`
 2. `jwt.NewAuthenticator`, `authz.NewScopeAuthorizer`, `resourcemeta.NewHandler`
 3. `tasks.NewMemoryStore`, `tasks.NewGuard`, `tasks.NewRecorder`
 4. `events.ParseKeyRing`, `events.NewHMACSealer`, `events.NewOpenStage`, `events.NewSealHook`
