@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build binaries, start fixture + authority + gateway, mint tokens, run the
-# EMGP v0.3.0 suite, then the conformance gate.
+# EMGP v0.3.0 suite, then the conformance gate (including --audit).
+# Minted tokens stay in the environment. Do not echo them.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -67,11 +68,27 @@ wait_http "http://$FIXTURE_ADDR/__control/stats"
 wait_http "http://$AUTHORITY_ADDR/.well-known/oauth-authorization-server/as"
 
 GW_CFG="$ROOT/conformance/gateway.ci.json"
-"$G" serve -c "$GW_CFG" >"$ARTIFACTS/gateway.log" 2>&1 &
+GW_RUNTIME="$ARTIFACTS/gateway.runtime.json"
+rm -f "$ARTIFACTS/audit.jsonl"
+python3 - "$GW_CFG" "$GW_RUNTIME" "$ARTIFACTS/audit.jsonl" <<'PY'
+import json, sys
+src, dst, audit_path = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(src) as f:
+    cfg = json.load(f)
+audit = cfg.setdefault("audit", {})
+audit["sink"] = "file"
+audit["path"] = audit_path
+with open(dst, "w") as f:
+    json.dump(cfg, f, indent=2)
+    f.write("\n")
+PY
+"$G" serve -c "$GW_RUNTIME" >"$ARTIFACTS/gateway.log" 2>&1 &
 PIDS+=($!)
 
 if [[ "$REPLICAS" == "2" ]]; then
-  python3 - "$GW_CFG" "$ARTIFACTS/gateway.replica.json" "$GW2_ADDR" <<'PY'
+  # Same JSONL as replica 1. Each audit write is one line, and O_APPEND of a
+  # short line does not interleave. REPLICAS defaults to 1.
+  python3 - "$GW_RUNTIME" "$ARTIFACTS/gateway.replica.json" "$GW2_ADDR" <<'PY'
 import json, sys
 src, dst, addr = sys.argv[1], sys.argv[2], sys.argv[3]
 cfg = json.load(open(src))
@@ -163,7 +180,7 @@ run_status=$?
 set -e
 
 "$B" list --json >"$ARTIFACTS/catalog.json"
-GATE_ARGS=(--report "$ARTIFACTS/emgp-report.json" --catalog "$ARTIFACTS/catalog.json" --expect "$ROOT/conformance/expect.d")
+GATE_ARGS=(--report "$ARTIFACTS/emgp-report.json" --catalog "$ARTIFACTS/catalog.json" --expect "$ROOT/conformance/expect.d" --audit "$ARTIFACTS/audit.jsonl")
 if [[ -n "$ONLY" ]]; then
   GATE_ARGS+=(--only "$ONLY")
 fi

@@ -16,7 +16,60 @@ archives:
   - formats: [tar.gz]
 checksum:
   name_template: checksums.txt
+# {{ .Tag }} is empty when HEAD is not a tag, and a version must not start with v or "-".
 snapshot:
-  version_template: "{{.Tag}}-next"
+  version_template: "{{ .Version }}-next"
 changelog:
   disable: true
+sboms:
+  - id: archive-spdx
+    artifacts: archive
+    documents:
+      - "{{ .ArtifactName }}.spdx.json"
+    cmd: syft
+    args:
+      - "$artifact"
+      - "--output"
+      - "spdx-json=$document"
+dockers_v2:
+  - id: emgp-gateway
+    ids:
+      - emgp-gateway
+    dockerfile: Dockerfile.goreleaser
+    images:
+      - ghcr.io/swiftugandan/emgp-gateway
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .IsSnapshot }}latest{{ end }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      org.opencontainers.image.title: "{{ .ProjectName }}"
+      org.opencontainers.image.source: https://github.com/swiftugandan/emgp-gateway
+      org.opencontainers.image.licenses: Apache-2.0
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+    # Image SBOM attestations are attached only on push. Snapshots do not push.
+    sbom: "true"
+# Keyless cosign (no --key). Tag releases only: snapshots pass --skip=sign.
+signs:
+  - id: checksum-cosign
+    cmd: cosign
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - --bundle=${signature}
+      - --yes
+      - ${artifact}
+    artifacts: checksum
+    output: true
+docker_signs:
+  - id: image-cosign
+    cmd: cosign
+    args:
+      - sign
+      - --yes
+      - ${artifact}@${digest}
+    artifacts: all
+    output: true

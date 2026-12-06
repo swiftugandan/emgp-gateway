@@ -40,7 +40,7 @@
     "tasks": { "store": "memory", "max_ttl": "24h" },
     "events": { "cursor_keys_env": "EMGP_CURSOR_KEYS", "cursor_ttl": "24h" }
   },
-  "audit": { "sink": "stdout", "path": "", "on_failure": "fail_closed", "redact_subject": false },
+  "audit": { "sink": "file", "path": "artifacts/audit.jsonl", "on_failure": "fail_closed", "redact_subject": false },
   "telemetry": { "metrics": true, "tracing": "w3c" },
   "log": { "level": "info", "format": "json" }
 }

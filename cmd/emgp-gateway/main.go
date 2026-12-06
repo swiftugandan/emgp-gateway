@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -50,15 +49,19 @@ func usage() int {
 	fmt.Fprintf(os.Stderr, `emgp-gateway %s — MCP gateway
 
 Usage:
-  emgp-gateway serve -c FILE       Load FILE and serve
-  emgp-gateway validate -c FILE    Print every config error with path and hint
-  emgp-gateway status -c FILE      Print listen addresses, routes and digest
-  emgp-gateway doctor              Stub until workstream D
-  emgp-gateway keys gen            Print a cursor key ring (kid:base64)
+  emgp-gateway serve -c FILE         Load FILE and serve
+  emgp-gateway validate -c FILE      Print every config error with path and hint
+  emgp-gateway status -c FILE [--json]
+                                     Table of listen, routes and digest (live
+                                     admin API when reachable; else config)
+  emgp-gateway doctor -c FILE        PASS/FAIL/SKIP checks; exit 1 on failure
+  emgp-gateway keys gen              Print a cursor key ring (kid:base64)
   emgp-gateway version
 
 Examples:
   emgp-gateway validate -c conformance/gateway.ci.json
+  emgp-gateway status -c conformance/gateway.ci.json
+  emgp-gateway doctor -c conformance/gateway.ci.json
   emgp-gateway serve -c conformance/gateway.ci.json
 `, version.Version)
 	return 2
@@ -150,65 +153,6 @@ func cmdValidate(args []string) int {
 		return 1
 	}
 	fmt.Println("ok")
-	return 0
-}
-
-func cmdStatus(args []string) int {
-	jsonOut := false
-	filtered := args[:0]
-	for _, a := range args {
-		if a == "--json" {
-			jsonOut = true
-			continue
-		}
-		filtered = append(filtered, a)
-	}
-	path, rest, err := configPath(filtered)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 2
-	}
-	if len(rest) == 1 && rest[0] == "-h" {
-		fmt.Println("Usage: emgp-gateway status -c FILE [--json]\nExample: emgp-gateway status -c gateway.json")
-		return 0
-	}
-	if path == "" {
-		fmt.Fprintln(os.Stderr, "status needs -c FILE")
-		return 2
-	}
-	cfg, err := config.Load(path)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	if jsonOut {
-		enc := json.NewEncoder(os.Stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(map[string]any{
-			"version":       version.Version,
-			"commit":        version.Commit,
-			"config_digest": cfg.Digest(),
-			"listen":        cfg.Listen.Addr,
-			"admin":         cfg.Admin.Addr,
-			"routes":        cfg.Servers,
-		})
-		return 0
-	}
-	fmt.Printf("emgp-gateway %s  digest=%s\n", version.Version, cfg.Digest())
-	fmt.Printf("listen  %s\n", cfg.Listen.Addr)
-	fmt.Printf("admin   %s\n", cfg.Admin.Addr)
-	for _, r := range cfg.Servers {
-		fmt.Printf("route   %s  %s -> %s  resource=%s\n", r.ID, r.Path, r.Upstream.URL, r.Resource)
-	}
-	return 0
-}
-
-func cmdDoctor(args []string) int {
-	if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Println("Usage: emgp-gateway doctor\nNot implemented until workstream D. Use validate and status.")
-		return 0
-	}
-	fmt.Fprintln(os.Stderr, "doctor is a stub until workstream D. Run: emgp-gateway validate -c FILE")
 	return 0
 }
 
