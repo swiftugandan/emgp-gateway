@@ -25,6 +25,8 @@ fuzz-smoke:
 	$(GO) test ./internal/mcp -fuzz=FuzzParseRequest -fuzztime=20s
 	$(GO) test ./internal/config -fuzz=FuzzLoadConfig -fuzztime=20s
 	$(GO) test ./internal/protocol -fuzz=FuzzTransportHeaders -fuzztime=20s
+	$(GO) test ./internal/identity/jwt -fuzz=FuzzParseJWT -fuzztime=20s
+	$(GO) test ./internal/identity/jwks -fuzz=FuzzParseJWKS -fuzztime=20s
 
 conformance: build
 	bash conformance/harness.sh
