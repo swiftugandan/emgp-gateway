@@ -44,17 +44,7 @@ func (c *Config) Validate() error {
 	for i := range c.Servers {
 		validateRoute(&errs, i, &c.Servers[i], ids, paths)
 	}
-	switch c.State.Tasks.Store {
-	case "memory", "":
-	default:
-		errs = append(errs, FieldError{Path: "state.tasks.store", Message: "unsupported store " + c.State.Tasks.Store, Hint: "M1 supports \"memory\" only."})
-	}
-	if c.State.Tasks.MaxTTL <= 0 {
-		errs = append(errs, FieldError{Path: "state.tasks.max_ttl", Message: "must be a positive duration", Hint: "Use \"24h\"."})
-	}
-	if c.State.Events.CursorTTL <= 0 {
-		errs = append(errs, FieldError{Path: "state.events.cursor_ttl", Message: "must be a positive duration", Hint: "Use \"24h\"."})
-	}
+	validateState(&errs, c)
 	switch c.Audit.Sink {
 	case "stdout", "file":
 	default:

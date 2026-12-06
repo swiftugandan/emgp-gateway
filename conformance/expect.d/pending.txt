@@ -25,4 +25,3 @@ AUTHZ-EMA-03	B raw ID-JAG rejected
 # Workstream C
 TASK-02	C cross-principal task isolation
 EVENT-02	C cross-principal event cursor
-SKILL-02	C skill path traversal
