@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -14,10 +15,10 @@ import (
 
 func TestSealerNilAndTTLZero(t *testing.T) {
 	s := NewHMACSealer(nil, 0, nil)
-	if _, err := s.Seal(Binding{}, "c"); err != ErrCursorMalformed {
+	if _, err := s.Seal(Binding{}, "c"); !errors.Is(err, ErrCursorMalformed) {
 		t.Fatal(err)
 	}
-	if _, err := s.Open(Binding{}, "ec1.k.a.b"); err != ErrCursorMalformed {
+	if _, err := s.Open(Binding{}, "ec1.k.a.b"); !errors.Is(err, ErrCursorMalformed) {
 		t.Fatal(err)
 	}
 	raw := make([]byte, 32)
@@ -57,14 +58,14 @@ func TestOpenBadEncodingAndUnknownKIDStillVerifies(t *testing.T) {
 	if _, err := s.Open(Binding{EventName: "e"}, strings.Join(parts, ".")); err != nil {
 		t.Fatalf("mac should verify with any ring key: %v", err)
 	}
-	if _, err := s.Open(Binding{}, "ec1.k1.@@.@@"); err != ErrCursorMalformed {
+	if _, err := s.Open(Binding{}, "ec1.k1.@@.@@"); !errors.Is(err, ErrCursorMalformed) {
 		t.Fatal(err)
 	}
-	if _, err := s.Open(Binding{}, "ec1.k1."+base64.RawURLEncoding.EncodeToString([]byte("notjson"))+"."+parts[3]); err != ErrCursorMalformed {
+	if _, err := s.Open(Binding{}, "ec1.k1."+base64.RawURLEncoding.EncodeToString([]byte("notjson"))+"."+parts[3]); !errors.Is(err, ErrCursorMalformed) {
 		t.Fatal(err)
 	}
 	short := &hmacSealer{ring: &KeyRing{ActiveKID: "k", Keys: map[string][]byte{"k": []byte("short")}}, now: time.Now, ttl: time.Hour}
-	if _, err := short.Seal(Binding{}, "c"); err != ErrCursorMalformed {
+	if _, err := short.Seal(Binding{}, "c"); !errors.Is(err, ErrCursorMalformed) {
 		t.Fatal(err)
 	}
 }
