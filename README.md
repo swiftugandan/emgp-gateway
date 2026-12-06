@@ -61,6 +61,7 @@ See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contra
 | `make fuzz-smoke` | 20s fuzz on parsers |
 | `make conformance` | Full suite + gate |
 | `make dev` | Fixture + authority + gateway on loopback |
+| `make release-snapshot` | Local goreleaser snapshot (no sign, no publish) |
 
 ## Contributing
 
