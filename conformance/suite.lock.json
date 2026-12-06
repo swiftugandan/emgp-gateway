@@ -23,7 +23,7 @@
   },
   "catalogue": {
     "path": "third_party/emgp-conformance/test-catalog.json",
-    "sha256": "1c32780de8c93252079546c00aa5e0910ac65807",
+    "sha256": "1cc2e0f9a8811d7c9d02e3a04b926313f3a1845062c39d10bf3ef144617d83fe",
     "entryCount": 51,
     "automationCounts": {
       "automated": 15,
