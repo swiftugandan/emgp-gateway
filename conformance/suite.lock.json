@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "suite": {
+    "name": "EMGP Conformance Suite",
+    "version": "0.3.0",
+    "emgpProfileVersion": "0.3.0",
+    "mcpProtocolRevision": "2026-07-28"
+  },
+  "source": {
+    "repository": "https://github.com/swiftugandan/emgp-conformance",
+    "repositoryStatus": "pending-initial-publication",
+    "bootstrapArchive": {
+      "filename": "emgp-conformance-v0.3.0.zip",
+      "sha256": "53064c4cdade509cbc1ec2300287bbb92dbfdefaf2726561cd30eab3fedb6fed",
+      "suppliedOn": "2026-12-06",
+      "provenance": "Project-owner-supplied archive; no public upstream repository was available when this snapshot was vendored."
+    }
+  },
+  "vendor": {
+    "path": "third_party/emgp-conformance",
+    "treeSha256": "54f797de5189dda8447775261db77c285d7c6140af9ed97d98f588800a628a02",
+    "treeHashExcludes": ["UPSTREAM.md"]
+  },
+  "catalogue": {
+    "path": "third_party/emgp-conformance/test-catalog.json",
+    "sha256": "1c32780de8c93252079546c00aa5e0910ac65807",
+    "entryCount": 51,
+    "automationCounts": {
+      "automated": 15,
+      "conditional": 22,
+      "planned": 14
+    }
+  }
+}

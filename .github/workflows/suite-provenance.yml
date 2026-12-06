@@ -1,0 +1,20 @@
+name: suite-provenance
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: verify vendored suite tree digest
+        run: bash scripts/verify-suite.sh
+      - name: verify lock, catalogue and provenance
+        run: python3 scripts/suite_vendor.py verify
+      - name: test vendor tooling
+        run: python3 -m unittest discover -s scripts -p 'test_suite_vendor.py' -v
