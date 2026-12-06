@@ -71,6 +71,10 @@ Auth fields: `auth.mode`, `authorization_servers`, `accepted_algs`, `require_typ
 
 `audit.redact_subject` clears `subject` before the event is written. Events never contain tokens, headers, bodies, arguments or cursors. A JWT-shaped string in any audit field is removed. `name` is limited to 256 bytes and `rpc_id` to 128.
 
-Every sink also keeps a ring of the last 1024 sanitized events. `Reader.Recent` filters that ring by outcome, reason and route. The admin API reads this ring; this change does not add the admin API.
+Every sink also keeps a ring of the last 1024 sanitized events. `Reader.Recent` filters that ring by outcome, reason and route. `GET /admin/v1/audit` reads this ring. `limit` defaults to 100 and is capped at 1000. `outcome`, `reason`, and `route` are the same filters. A bad query is HTTP 400 JSON.
 
-`telemetry`, `log`, and the admin listener token and TLS are unchanged here.
+`admin.conformance_report_path` is the filesystem path of the last EMGP suite JSON report. `GET /admin/v1/conformance` returns that file. An empty path or a missing file is HTTP 404 with a short JSON hint. The response does not include the path. JWT-shaped strings, bearer tokens, and values of secret-named fields are removed before the bytes are written. The suite report is written without tokens; the scrub still runs.
+
+`GET /admin/v1/status` lists each route's enabled extensions and `auth.issuers` from `auth.authorization_servers`. `jwks_fetched_at` and `key_ids` stay empty until JWKS is fetched.
+
+`telemetry`, `log`, and the admin listener token and TLS are unchanged here. Non-loopback admin still needs `admin.token_env` and TLS.

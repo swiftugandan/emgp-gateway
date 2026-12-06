@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"crypto/tls"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,10 +15,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/swiftugandan/emgp-gateway/internal/admin"
 	"github.com/swiftugandan/emgp-gateway/internal/audit"
 	"github.com/swiftugandan/emgp-gateway/internal/config"
 	"github.com/swiftugandan/emgp-gateway/internal/telemetry"
-	"github.com/swiftugandan/emgp-gateway/internal/version"
 )
 
 // Gateway is the wired request handler. cmd constructs it via internal/app
@@ -120,7 +119,10 @@ func (s *Server) adminMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", s.handleHealth)
 	mux.HandleFunc("/readyz", s.handleReady)
-	mux.HandleFunc("/admin/v1/status", s.handleStatus)
+	api := s.adminAPI()
+	mux.HandleFunc("/admin/v1/status", api.Status)
+	mux.HandleFunc("/admin/v1/audit", api.Audit)
+	mux.HandleFunc("/admin/v1/conformance", api.Conformance)
 	mux.HandleFunc("/admin/v1/reload", s.handleReload)
 	if p := s.gw.Load(); p != nil && *p != nil && (*p).MetricsHandler() != nil {
 		mux.Handle("/metrics", (*p).MetricsHandler())
@@ -184,48 +186,26 @@ func tcpReachable(raw string, timeout time.Duration) error {
 	return c.Close()
 }
 
-func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		return
-	}
-	cfg := s.snap.Load()
-	type routeStatus struct {
-		ID       string `json:"id"`
-		Path     string `json:"path"`
-		Resource string `json:"resource"`
-		Upstream struct {
-			Origin    string `json:"origin"`
-			Reachable bool   `json:"reachable"`
-			LastError string `json:"last_error,omitempty"`
-		} `json:"upstream"`
-	}
-	out := map[string]any{
-		"version":       version.Version,
-		"commit":        version.Commit,
-		"started_at":    s.started,
-		"config_digest": "",
-		"routes":        []routeStatus{},
-	}
-	if cfg != nil {
-		out["config_digest"] = cfg.Digest()
-		routes := make([]routeStatus, 0, len(cfg.Servers))
-		for _, rt := range cfg.Servers {
-			rs := routeStatus{ID: rt.ID, Path: rt.Path, Resource: rt.Resource}
-			if u, err := url.Parse(rt.Upstream.URL); err == nil {
-				rs.Upstream.Origin = u.Scheme + "://" + u.Host
+func (s *Server) adminAPI() *admin.Handler {
+	return &admin.Handler{
+		StartedAt: s.started,
+		LoadConfig: func() *config.Config {
+			return s.snap.Load()
+		},
+		AuditReader: func() audit.Reader {
+			p := s.gw.Load()
+			if p == nil || *p == nil {
+				return nil
 			}
-			if err := tcpReachable(rt.Upstream.URL, 500*time.Millisecond); err != nil {
-				rs.Upstream.LastError = "tcp dial failed"
-			} else {
-				rs.Upstream.Reachable = true
+			return (*p).AuditReader()
+		},
+		Probe: func(raw string) (bool, string) {
+			if err := tcpReachable(raw, 500*time.Millisecond); err != nil {
+				return false, "tcp dial failed"
 			}
-			routes = append(routes, rs)
-		}
-		out["routes"] = routes
+			return true, ""
+		},
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(out)
 }
 
 func (s *Server) handleReload(w http.ResponseWriter, r *http.Request) {

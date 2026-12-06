@@ -1,9 +1,11 @@
 package app_test
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/swiftugandan/emgp-gateway/internal/app"
+	"github.com/swiftugandan/emgp-gateway/internal/audit"
 	"github.com/swiftugandan/emgp-gateway/internal/config"
 )
 
@@ -39,5 +41,20 @@ func TestNewCallsEveryConstructor(t *testing.T) {
 	}
 	if a.AuditReader() == nil {
 		t.Fatal("audit reader")
+	}
+}
+
+func TestAuditReaderTypeAssert(t *testing.T) {
+	var a *app.App
+	if a.AuditReader() != nil {
+		t.Fatal("nil app")
+	}
+	a = &app.App{}
+	if a.AuditReader() != nil {
+		t.Fatal("nil sink")
+	}
+	a.Audit = audit.NewStdoutSink(&bytes.Buffer{})
+	if a.AuditReader() != nil {
+		t.Fatal("stdout sink is not a reader")
 	}
 }
