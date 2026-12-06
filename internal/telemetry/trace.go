@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"net/http"
 	"strings"
-	"time"
 )
 
 type tpCtxKey struct{}
@@ -106,13 +105,19 @@ func (w3cSpan) End(error)           {}
 func newTraceparent() string {
 	var tid [16]byte
 	var sid [8]byte
-	if _, err := rand.Read(tid[:]); err != nil || allZero(tid[:]) {
-		fillFallback(tid[:])
-	}
-	if _, err := rand.Read(sid[:]); err != nil || allZero(sid[:]) {
-		fillFallback(sid[:])
-	}
+	fillNonZero(tid[:])
+	fillNonZero(sid[:])
 	return "00-" + hex.EncodeToString(tid[:]) + "-" + hex.EncodeToString(sid[:]) + "-01"
+}
+
+func fillNonZero(b []byte) {
+	if len(b) == 0 {
+		return
+	}
+	if _, err := rand.Read(b); err == nil && !allZero(b) {
+		return
+	}
+	b[0] = 1
 }
 
 func allZero(b []byte) bool {
@@ -122,15 +127,4 @@ func allZero(b []byte) bool {
 		}
 	}
 	return true
-}
-
-func fillFallback(b []byte) {
-	n := uint64(time.Now().UnixNano())
-	for i := range b {
-		n = n*0x9E3779B97F4A7C15 + uint64(i) + 1
-		b[i] = byte(n >> (i % 8))
-		if b[i] == 0 {
-			b[i] = byte(i + 1)
-		}
-	}
 }
