@@ -30,7 +30,22 @@ func TestHasScopes(t *testing.T) {
 	if p.HasScopes("mcp:unrelated") {
 		t.Fatal("unrelated scope")
 	}
+	if (*identity.Principal)(nil).Key() != "" {
+		t.Fatal("nil key")
+	}
 	if (*identity.Principal)(nil).HasScopes("mcp:read") {
 		t.Fatal("nil principal")
 	}
+	if !(*identity.Principal)(nil).HasScopes() {
+		t.Fatal("nil principal has no required scopes")
+	}
+}
+
+func TestNormalizeScopes(t *testing.T) {
+	p := &identity.Principal{Scopes: []string{"b", "a", "a", ""}}
+	p.NormalizeScopes()
+	if len(p.Scopes) != 2 || p.Scopes[0] != "a" || p.Scopes[1] != "b" {
+		t.Fatalf("%v", p.Scopes)
+	}
+	(*identity.Principal)(nil).NormalizeScopes()
 }

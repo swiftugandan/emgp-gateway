@@ -1,36 +1,73 @@
 # emgp-gateway
 
-> **Status: pre-alpha, under construction.** There is no working gateway in this repository yet. Nothing here is ready to run or to depend on.
+[![CI](https://github.com/swiftugandan/emgp-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/swiftugandan/emgp-gateway/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/swiftugandan/emgp-gateway/badge)](https://scorecard.dev/viewer/?uri=github.com/swiftugandan/emgp-gateway)
 
-`emgp-gateway` is an open source [MCP](https://modelcontextprotocol.io) gateway written in Go. It sits between MCP clients and an upstream MCP server and enforces authentication, authorization and transport rules on the way through.
+Go MCP gateway. It sits between MCP clients and an upstream MCP server and enforces authentication, authorization and transport rules on the way through.
 
-## Goal
+**Status: Foundation (F0).** The binary runs, `make conformance` is the acceptance gate, and workstreams A–D can code against `docs/contract.md`. This is pre-1.0.
 
-The target is a gateway that passes the **37 runnable tests** of the EMGP conformance suite v0.3.0 (MCP baseline `2026-07-28`). The suite also lists 14 tests it has not automated yet. It is not a certification authority, and this project makes no claim of "EMGP certified" or "fully conformant". Today it passes none of them, because the gateway has not been written.
+## Conformance
 
-The conformance suite is vendored unmodified in [`third_party/emgp-conformance/`](third_party/emgp-conformance/). It is the project's acceptance test: the gateway is done when that suite passes against it.
+Passes the **13 Foundation tests** of EMGP conformance suite v0.3.0 (MCP baseline `2026-07-28`). The M1 target is the **37 runnable tests**; 14 planned tests are not yet automated by the suite. The suite is not a certification authority. This project is **not** "EMGP certified" and is **not** "fully conformant".
 
-## Design intent
+The suite is vendored unmodified in [`third_party/emgp-conformance/`](third_party/emgp-conformance/) (MIT).
 
-These are plans, not features:
+## Quickstart
 
-- **Go standard library only in the core.** Optional integrations such as OpenTelemetry export live in separate modules.
-- **A polished command-line interface first.** An admin web page comes after the first milestone.
-- **Machine-readable errors, honest docs and clear configuration errors**, for both people and agents.
+Needs Go 1.22+, `bash`, `openssl`, `curl` and `python3`.
 
-## Roadmap and tracking
+```sh
+git clone https://github.com/swiftugandan/emgp-gateway
+cd emgp-gateway
+make build
+make test
+make conformance
+```
 
-Work is tracked in GitHub issues, grouped into three milestones: *Foundation*, *M1 conformance* and *Pro-grade polish*.
+`make conformance` builds the gateway and the suite runner, starts the fixture and test authority on loopback, starts the gateway on `127.0.0.1:8080`, mints short-lived tokens, runs the suite, then `tools/conformance-gate`.
 
-- [Open issues](https://github.com/swiftugandan/emgp-gateway/issues)
-- [Milestones](https://github.com/swiftugandan/emgp-gateway/milestones)
+One test:
+
+```sh
+make conformance ONLY=CORE-02
+```
+
+Local processes without the suite:
+
+```sh
+make dev
+# gateway :8080  fixture :8091  authority :8092
+./bin/emgp-gateway validate -c conformance/gateway.ci.json
+```
+
+## Design
+
+- Go standard library only in the core. Optional integrations live under `contrib/`.
+- One linear request pipeline. Stages never call the upstream. `/readyz` is TCP-only.
+- Machine-readable errors (`reason`, `hint`, `docs`, `retryable`).
+- Strict JSON config. Secrets only by environment or file reference.
+
+See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contract.md) and [AGENTS.md](AGENTS.md).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make build` | Static `bin/emgp-gateway` |
+| `make test` | `go test -race ./...` |
+| `make lint` | gofmt, vet, golangci-lint |
+| `make fuzz-smoke` | 20s fuzz on parsers |
+| `make conformance` | Full suite + gate |
+| `make dev` | Fixture + authority + gateway on loopback |
 
 ## Contributing
 
-Contributions are welcome once the foundation lands. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. Commits need a DCO sign-off (`git commit -s`), and every change goes through a pull request. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md). Commits need a DCO sign-off (`git commit -s`). Every change goes through a pull request into `main`. Do not merge, do not push to `main`. Follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
 Copyright 2026 Swift Ugandan. Licensed under the [Apache License, Version 2.0](LICENSE).
 
-The vendored conformance suite in `third_party/emgp-conformance/` is Copyright (c) 2026 EMGP project contributors and is licensed under the MIT License. See [NOTICE](NOTICE).
+The vendored conformance suite in `third_party/emgp-conformance/` is Copyright (c) 2026 EMGP project contributors and is licensed under the MIT License. See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

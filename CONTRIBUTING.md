@@ -1,6 +1,6 @@
 # Contributing to emgp-gateway
 
-Thanks for your interest. The project is **pre-alpha**: the foundation (milestone *Foundation*) is still being built, so expect the layout to move. Please read this page before opening a pull request.
+Thanks for your interest. The project is **pre-1.0**. Please read this page before opening a pull request.
 
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, use [SECURITY.md](SECURITY.md), not a public issue.
 
@@ -25,7 +25,21 @@ Everything is tracked in [GitHub issues](https://github.com/swiftugandan/emgp-ga
 - **Changing a shared contract** (the Go interfaces in `docs/contract.md`, once it exists, or the config structs) needs its own small pull request labelled `contract-change`.
 - Conformance claims must stay honest. Do not describe the project as "EMGP certified" or "fully conformant".
 
-Build, test and lint commands will be documented here once the foundation (milestone *Foundation*) lands. Until then there is nothing to build.
+## Local loop
+
+```sh
+make build
+make test
+make lint
+make fuzz-smoke
+make conformance
+make conformance ONLY=CORE-02
+make dev
+```
+
+`go test ./...` at the repository root does not include `third_party/emgp-conformance/` (it is a separate module). Do not edit that directory.
+
+Every pull request into `main` needs the owner's approval. Do not merge, and do not push to `main`.
 
 ## Developer Certificate of Origin (DCO)
 

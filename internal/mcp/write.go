@@ -82,7 +82,7 @@ func WriteResponse(w http.ResponseWriter, resp *Response) error {
 	}
 	if resp.Stream != nil {
 		w.WriteHeader(status)
-		_, err := io.Copy(w, resp.Stream)
+		err := copyFlush(w, resp.Stream)
 		closeErr := resp.Stream.Close()
 		if err != nil {
 			return err
@@ -96,4 +96,26 @@ func WriteResponse(w http.ResponseWriter, resp *Response) error {
 	w.WriteHeader(status)
 	_, err = w.Write(body)
 	return err
+}
+
+func copyFlush(w http.ResponseWriter, src io.Reader) error {
+	buf := make([]byte, 32*1024)
+	flusher, canFlush := w.(http.Flusher)
+	for {
+		n, err := src.Read(buf)
+		if n > 0 {
+			if _, werr := w.Write(buf[:n]); werr != nil {
+				return werr
+			}
+			if canFlush {
+				flusher.Flush()
+			}
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }

@@ -1,0 +1,49 @@
+GO        ?= go
+BIN       ?= bin
+COVER_OUT ?= artifacts/coverage.out
+COVER_MIN ?= 85
+
+.PHONY: all build test lint fuzz-smoke conformance dev docs release-snapshot verify-suite secrets-scan cover
+
+all: build test
+
+build:
+	@mkdir -p $(BIN)
+	CGO_ENABLED=0 $(GO) build -trimpath -o $(BIN)/emgp-gateway ./cmd/emgp-gateway
+
+test:
+	$(GO) test -race ./...
+
+lint:
+	@command -v golangci-lint >/dev/null || { echo "install golangci-lint: https://golangci-lint.run/"; exit 1; }
+	gofmt -l cmd internal tools | tee /tmp/gofmt.out
+	@test ! -s /tmp/gofmt.out
+	$(GO) vet ./...
+	golangci-lint run ./...
+
+fuzz-smoke:
+	$(GO) test ./internal/mcp -fuzz=FuzzParseRequest -fuzztime=20s
+	$(GO) test ./internal/config -fuzz=FuzzLoadConfig -fuzztime=20s
+
+conformance: build
+	bash conformance/harness.sh
+
+dev: build
+	bash scripts/dev.sh
+
+docs:
+	@ls docs docs/adr
+
+release-snapshot:
+	goreleaser release --snapshot --clean
+
+verify-suite:
+	bash scripts/verify-suite.sh
+
+secrets-scan:
+	bash scripts/secrets-scan.sh
+
+cover:
+	@mkdir -p artifacts
+	$(GO) test ./... -covermode=atomic -coverpkg=./... -coverprofile=$(COVER_OUT)
+	python3 scripts/check-coverage.py $(COVER_OUT)

@@ -67,8 +67,8 @@ type NopHook struct {
 	N string
 }
 
-func (h NopHook) Name() string                 { return h.N }
-func (h NopHook) Applies(*Exchange) bool       { return false }
+func (h NopHook) Name() string           { return h.N }
+func (h NopHook) Applies(*Exchange) bool { return false }
 func (h NopHook) OnResponse(context.Context, *Exchange, *mcp.Response) error {
 	return nil
 }
