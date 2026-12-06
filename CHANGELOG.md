@@ -19,6 +19,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Foundation ledger: 13 suite tests in `conformance/expect.d/f0.txt`.
 - Workstream A, B and C ledgers. `conformance/expect.d/pending.txt` is empty. The gate expects 37 PASS and 14 SKIP.
 - MCP client examples in `examples/clients/` for Claude Desktop, Cursor, VS Code, Codex CLI and MCP Inspector.
+- Deployment, extending and observability docs (`docs/deployment.md`, `docs/extending.md`, `docs/observability.md`).
 
 ### Changed
 
