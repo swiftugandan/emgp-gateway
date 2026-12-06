@@ -131,7 +131,7 @@ func run(args []string) int {
 	summary := render(expectedPass, pendingIDs, pending, byID, plannedSkip, problems, rep)
 	fmt.Print(summary)
 	if p := os.Getenv("GITHUB_STEP_SUMMARY"); p != "" {
-		_ = os.WriteFile(p, []byte(summary), 0o644)
+		_ = os.WriteFile(p, []byte(summary), 0o600)
 	}
 	if len(problems) > 0 {
 		return 1

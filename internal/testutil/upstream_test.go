@@ -1,6 +1,7 @@
 package testutil_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -23,7 +24,7 @@ func TestFakeUpstreamAndAuthenticator(t *testing.T) {
 	}
 	p := &identity.Principal{Subject: "a"}
 	f := testutil.FakeAuthenticator{Principal: p}
-	got, err := f.Authenticate(nil, nil, &config.Route{})
+	got, err := f.Authenticate(context.TODO(), nil, &config.Route{})
 	if err != nil || got != p {
 		t.Fatal(got, err)
 	}

@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -11,7 +12,7 @@ func TestMemoryStoreStub(t *testing.T) {
 	if err := s.Put(context.Background(), Ownership{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Get(context.Background(), "r", "t"); err != ErrNotFound {
+	if _, err := s.Get(context.Background(), "r", "t"); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}
 	_ = s.Delete(context.Background(), "r", "t")

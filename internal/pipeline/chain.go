@@ -122,8 +122,6 @@ func (c *Chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	limit := defaultMaxRequestBytes
 	if c.maxBytes != nil {
 		limit = c.maxBytes(ex.Route)
-	} else if ex.Route != nil && ex.Route.ID != "" {
-		// limits live on the root config; the server injects MaxRequestBytes.
 	}
 	if limit <= 0 {
 		limit = defaultMaxRequestBytes
@@ -226,7 +224,8 @@ func (e stageError) Unwrap() error { return e.err }
 
 func (c *Chain) finish(ctx context.Context, w http.ResponseWriter, ex *Exchange, start time.Time, err error, stage, reason string) {
 	ge := gwerr.Internal(err)
-	if se, ok := err.(stageError); ok {
+	var se stageError
+	if errors.As(err, &se) {
 		if stage == "" {
 			stage = se.stage
 		}

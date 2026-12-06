@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,8 +70,8 @@ func TestInlineSecretRejected(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected inline secret to fail")
 	}
-	fe, ok := err.(config.FieldErrors)
-	if !ok {
+	var fe config.FieldErrors
+	if !errors.As(err, &fe) {
 		t.Fatalf("%T %v", err, err)
 	}
 	joined := fe.Error()
@@ -155,8 +156,8 @@ func TestValidateCollectsAllErrors(t *testing.T) {
 	cfg := &config.Config{Version: 2}
 	cfg.ApplyDefaults()
 	err := cfg.Validate()
-	fe, ok := err.(config.FieldErrors)
-	if !ok || len(fe) < 2 {
+	var fe config.FieldErrors
+	if !errors.As(err, &fe) || len(fe) < 2 {
 		t.Fatalf("want many errors, got %v", err)
 	}
 }

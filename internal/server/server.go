@@ -288,7 +288,9 @@ func (s *Server) Run(ctx context.Context) error {
 	for {
 		select {
 		case <-ctx.Done():
-			return s.Shutdown(context.Background())
+			shutCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+			defer cancel()
+			return s.Shutdown(shutCtx)
 		case err := <-errCh:
 			return err
 		case sig := <-sigCh:
@@ -303,7 +305,7 @@ func (s *Server) Run(ctx context.Context) error {
 				if cfg != nil && cfg.Limits.ShutdownGrace > 0 {
 					grace = cfg.Limits.ShutdownGrace.Duration()
 				}
-				shutCtx, cancel := context.WithTimeout(context.Background(), grace)
+				shutCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
 				defer cancel()
 				return s.Shutdown(shutCtx)
 			}
