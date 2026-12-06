@@ -44,7 +44,7 @@ func (s *transportStage) Handle(_ context.Context, ex *pipeline.Exchange) error 
 	if err := s.checkProtocol(ex); err != nil {
 		return err
 	}
-	return nil
+	return checkName(ex)
 }
 
 func checkMethod(ex *pipeline.Exchange) error {

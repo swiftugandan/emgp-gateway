@@ -1,9 +1,6 @@
 # Runnable IDs not yet owned by a merged workstream. FAIL or SKIP here is allowed.
 # Workstream A
 CORE-03	A two-replica harness
-CORE-16	A missing Mcp-Name
-CORE-17	A Mcp-Name vs params.name
-CORE-18	A Mcp-Name vs params.uri
 # Workstream B
 AUTHZ-01	B anonymous protected tool
 AUTHN-08	B RFC 9728 metadata
