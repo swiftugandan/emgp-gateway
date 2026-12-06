@@ -19,8 +19,11 @@ checksum:
 # {{ .Tag }} is empty when HEAD is not a tag, and a version must not start with v or "-".
 snapshot:
   version_template: "{{ .Version }}-next"
-changelog:
-  disable: true
+# Changelog pipe stays enabled so --release-notes in release.yml is honored.
+# disable: true ignores that flag and leaves the GitHub release body empty.
+# Snapshots skip this pipe.
+release:
+  prerelease: auto
 sboms:
   - id: archive-spdx
     artifacts: archive
@@ -40,7 +43,9 @@ dockers_v2:
       - ghcr.io/swiftugandan/emgp-gateway
     tags:
       - "{{ .Version }}"
-      - "{{ if not .IsSnapshot }}latest{{ end }}"
+      # Empty tags are dropped. .Prerelease is the SemVer pre-release string
+      # (rc.1). Snapshots and v0.1.0-rc.1 therefore omit :latest.
+      - "{{ if and (not .IsSnapshot) (not .Prerelease) }}latest{{ end }}"
     platforms:
       - linux/amd64
       - linux/arm64
