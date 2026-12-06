@@ -14,6 +14,7 @@ import (
 	"github.com/swiftugandan/emgp-gateway/internal/gwerr"
 	"github.com/swiftugandan/emgp-gateway/internal/mcp"
 	"github.com/swiftugandan/emgp-gateway/internal/pipeline"
+	"github.com/swiftugandan/emgp-gateway/internal/telemetry"
 )
 
 type ForwarderOptions struct {
@@ -90,6 +91,7 @@ func (f *httpForwarder) Forward(ctx context.Context, ex *pipeline.Exchange, buff
 		copyForwardHeaders(ex.HTTP.Header, req.Header)
 	}
 	stripRequestHeaders(req)
+	telemetry.InjectHTTP(ctx, req.Header)
 	setTransportHeaders(req.Header, ex.Transport.Method, ex.Transport.Name, ex.Transport.ProtocolVersion,
 		ex.Transport.HasMethod, ex.Transport.HasName, ex.Transport.HasProtocolVersion)
 	if req.Header.Get("Content-Type") == "" {
