@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- Docker Compose quickstart (`deploy/compose.yaml`) with a shared network namespace, and a non-root Kubernetes sketch (`deploy/k8s/`).
 - Go interface contract (`docs/contract.md`, `internal/app/wire.go`, package types).
 - Config loader, proxy core, HTTP server, CLI (`serve`, `validate`, `status`, `doctor`, `keys gen`, `version`).
 - `emgp-gateway status -c FILE [--json]` prints a TTY table (colour on a TTY, never with `--json`) and prefers live `GET /admin/v1/status` when the admin listener is reachable.

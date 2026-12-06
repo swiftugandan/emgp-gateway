@@ -1,0 +1,9 @@
+.git
+.github
+bin
+dist
+artifacts
+coverage*
+*.out
+*.test
+*.prof
