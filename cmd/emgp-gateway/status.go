@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"text/tabwriter"
@@ -235,14 +236,7 @@ func fetchLiveStatus(cfg *config.Config) (liveStatus, bool) {
 	var zero liveStatus
 	ctx, cancel := context.WithTimeout(context.Background(), adminHTTPTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, adminURL(cfg, "/admin/v1/status"), nil)
-	if err != nil {
-		return zero, false
-	}
-	if tok := adminBearer(cfg); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
-	}
-	resp, err := adminHTTPClient().Do(req)
+	resp, err := adminGET(ctx, cfg, "/admin/v1/status")
 	if err != nil {
 		return zero, false
 	}
@@ -263,6 +257,41 @@ func adminURL(cfg *config.Config, path string) string {
 		scheme = "https"
 	}
 	return scheme + "://" + cfg.Admin.Addr + path
+}
+
+func checkedAdminURL(cfg *config.Config, path string) (string, error) {
+	if path == "" || !strings.HasPrefix(path, "/") {
+		return "", fmt.Errorf("admin path %q is invalid", path)
+	}
+	u, err := url.Parse(adminURL(cfg, path))
+	if err != nil {
+		return "", err
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return "", fmt.Errorf("unsupported admin URL scheme")
+	}
+	if u.Host == "" || u.User != nil {
+		return "", fmt.Errorf("admin URL host is invalid")
+	}
+	if u.Scheme == "http" && !addrLoopback(u.Host) {
+		return "", fmt.Errorf("http admin is only allowed on loopback")
+	}
+	return u.String(), nil
+}
+
+func adminGET(ctx context.Context, cfg *config.Config, path string) (*http.Response, error) {
+	raw, err := checkedAdminURL(cfg, path)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil) //nolint:gosec // G704: admin.addr is operator configuration, not request input.
+	if err != nil {
+		return nil, err
+	}
+	if tok := adminBearer(cfg); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	return adminHTTPClient().Do(req) //nolint:gosec // G704: admin.addr is operator configuration, not request input.
 }
 
 func adminBearer(cfg *config.Config) string {
@@ -289,26 +318,12 @@ func writeStatusJSON(w io.Writer, v statusView) int {
 		Routes:       make([]statusJSONRoute, 0, len(v.Routes)),
 	}
 	for _, r := range v.Routes {
-		item := statusJSONRoute{
-			ID:         r.ID,
-			Path:       r.Path,
-			Resource:   r.Resource,
-			Upstream:   r.Upstream,
-			Origin:     r.Origin,
-			Reachable:  r.Reachable,
-			LastError:  r.LastError,
-			Extensions: r.Extensions,
-		}
-		out.Routes = append(out.Routes, item)
+		out.Routes = append(out.Routes, statusJSONRoute(r))
 	}
 	if len(v.Issuers) > 0 {
 		auth := &statusJSONAuth{Issuers: make([]statusJSONIssuer, 0, len(v.Issuers))}
 		for _, is := range v.Issuers {
-			auth.Issuers = append(auth.Issuers, statusJSONIssuer{
-				Issuer:        is.Issuer,
-				JWKSFetchedAt: is.JWKSFetchedAt,
-				KeyIDs:        is.KeyIDs,
-			})
+			auth.Issuers = append(auth.Issuers, statusJSONIssuer(is))
 		}
 		out.Auth = auth
 	}

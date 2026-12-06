@@ -165,3 +165,24 @@ func captureRun(t *testing.T, args []string) (int, string, string) {
 	os.Stdout, os.Stderr = oldOut, oldErr
 	return code, <-outC, <-errC
 }
+
+func TestWriteGitHubStepSummaryStaysInWorkspace(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("GITHUB_WORKSPACE", root)
+	t.Setenv("RUNNER_TEMP", "")
+	inside := filepath.Join(root, "summary.md")
+	if err := writeGitHubStepSummary(inside, "ok"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(inside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != "ok" {
+		t.Fatalf("got %q", b)
+	}
+	outside := filepath.Join(t.TempDir(), "escape.md")
+	if err := writeGitHubStepSummary(outside, "nope"); err == nil {
+		t.Fatal("expected path outside workspace to fail")
+	}
+}
