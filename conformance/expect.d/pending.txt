@@ -1,4 +1,1 @@
 # Runnable IDs not yet owned by a merged workstream. FAIL or SKIP here is allowed.
-# Workstream C
-TASK-02	C cross-principal task isolation
-EVENT-02	C cross-principal event cursor
