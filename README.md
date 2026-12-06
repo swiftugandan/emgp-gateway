@@ -16,6 +16,22 @@ The suite is vendored unmodified in [`third_party/emgp-conformance/`](third_part
 
 ## Quickstart
 
+### Docker Compose
+
+Needs Docker with Compose v2. From a clean clone:
+
+```sh
+git clone https://github.com/swiftugandan/emgp-gateway
+cd emgp-gateway
+docker compose -f deploy/compose.yaml up
+```
+
+That builds the gateway and the vendored conformance suite, starts the fixture and the non-production test authority in the gateway's network namespace, and prints a ready-to-paste MCP client config. Secrets are generated when the stack starts. They are not in this repository. [deploy/README.md](deploy/README.md) explains why fixture, authority and the printer share that namespace.
+
+This command does not run the conformance suite. The project is **not** "EMGP certified" and is **not** "fully conformant".
+
+### From source
+
 Needs Go 1.22+, `bash`, `openssl`, `curl` and `python3`.
 
 ```sh
