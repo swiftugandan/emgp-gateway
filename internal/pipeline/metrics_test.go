@@ -84,7 +84,7 @@ func TestAuditWriteFailureCounter(t *testing.T) {
 	})
 	rr := httptest.NewRecorder()
 	c.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/mcp", rpcBody("1", "tools/list")))
-	if rr.Code != http.StatusOK {
+	if rr.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status %d", rr.Code)
 	}
 	_, body := scrapeMetrics(t, m)

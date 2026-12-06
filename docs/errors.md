@@ -69,3 +69,9 @@ HTTP 400, JSON-RPC `-32602`. `events/poll` presented a cursor that is malformed,
 ## unsafe_resource_uri
 
 HTTP 400, JSON-RPC `-32602`. `resources/read` or `skills/get` named a URI with `.` or `..` segments (including percent-encoded forms), encoded `/` or `\`, a backslash, a NUL or control character, or more than 2048 bytes. Nothing is sent upstream. Skill bodies and digests are not rewritten.
+
+<!-- owner: D -->
+
+## audit_unavailable
+
+HTTP 503, JSON-RPC `-32603`. The audit sink could not record the request and `audit.on_failure` is `fail_closed`. The gateway does not return the original result. Retryable. Check `audit.sink` and `audit.path`.

@@ -203,16 +203,19 @@ func (c *Chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := mcp.WriteResponse(w, resp); err != nil {
-		c.logger.Error("write response", "err", err, "request_id", ex.RequestID)
-		c.emitAudit(ctx, ex, start, audit.OutcomeError, "write_failed", "write", http.StatusOK, 0)
-		return
-	}
 	status := http.StatusOK
 	if resp != nil && resp.HTTPStatus != 0 {
 		status = resp.HTTPStatus
 	}
-	c.emitAudit(ctx, ex, start, audit.OutcomeAllow, "", "forwarder", status, 0)
+	// Emit before the client response so a sink error can still become 503.
+	if err := c.emitAudit(ctx, ex, start, audit.OutcomeAllow, "", "forwarder", status, 0); err != nil {
+		c.writeAuditUnavailable(w, ex, start)
+		return
+	}
+	if err := mcp.WriteResponse(w, resp); err != nil {
+		c.logger.Error("write response", "err", err, "request_id", ex.RequestID)
+		return
+	}
 	c.observe(ex, "allow", "", start)
 }
 
@@ -245,25 +248,38 @@ func (c *Chain) finish(ctx context.Context, w http.ResponseWriter, ex *Exchange,
 		}
 		ge = gwerr.Internal(se.err)
 	}
+	outcome := audit.OutcomeDeny
+	if ge.HTTPStatus >= 500 {
+		outcome = audit.OutcomeError
+	}
+	if err := c.emitAudit(ctx, ex, start, outcome, string(ge.Reason), stage, ge.HTTPStatus, ge.RPCCode); err != nil {
+		c.writeAuditUnavailable(w, ex, start)
+		return
+	}
 	var id json.RawMessage
 	if ex.Req != nil {
 		id = ex.Req.ID
 	}
 	mcp.WriteError(w, id, ex.RequestID, ge)
-	outcome := audit.OutcomeDeny
-	if ge.HTTPStatus >= 500 {
-		outcome = audit.OutcomeError
-	}
-	c.emitAudit(ctx, ex, start, outcome, string(ge.Reason), stage, ge.HTTPStatus, ge.RPCCode)
 	if reason == "" {
 		reason = string(ge.Reason)
 	}
 	c.observe(ex, string(outcome), reason, start)
 }
 
-func (c *Chain) emitAudit(ctx context.Context, ex *Exchange, start time.Time, outcome audit.Outcome, reason, stage string, httpStatus, rpcCode int) {
+func (c *Chain) writeAuditUnavailable(w http.ResponseWriter, ex *Exchange, start time.Time) {
+	ge := gwerr.AuditUnavailable()
+	var id json.RawMessage
+	if ex.Req != nil {
+		id = ex.Req.ID
+	}
+	mcp.WriteError(w, id, ex.RequestID, ge)
+	c.observe(ex, string(audit.OutcomeError), string(ge.Reason), start)
+}
+
+func (c *Chain) emitAudit(ctx context.Context, ex *Exchange, start time.Time, outcome audit.Outcome, reason, stage string, httpStatus, rpcCode int) error {
 	if c.audit == nil {
-		return
+		return nil
 	}
 	ev := audit.Event{
 		Time:           time.Now().UTC(),
@@ -308,7 +324,9 @@ func (c *Chain) emitAudit(ctx context.Context, ex *Exchange, start time.Time, ou
 		if c.auditFailures != nil {
 			c.auditFailures.Add(1)
 		}
+		return err
 	}
+	return nil
 }
 
 func (c *Chain) observe(ex *Exchange, outcome, reason string, start time.Time) {

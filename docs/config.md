@@ -85,7 +85,15 @@ Upstream credential types: `none`, `static`, `oauth_client_credentials`. CI uses
 
 <!-- owner: D -->
 
-`audit`, `telemetry`, `log`, admin listener token and TLS.
+`audit.sink` is `stdout` (default) or `file`.
+
+`audit.path` is the JSONL file appended when `sink` is `file`. The process creates the file if it is missing. The path is required for `file`.
+
+`audit.on_failure` is `fail_closed` (default) or `fail_open`. `fail_closed` answers HTTP 503 `audit_unavailable` and does not return the original result when the sink write fails. `fail_open` logs the write error and the request continues.
+
+`audit.redact_subject` clears `subject` before the event is written. Events never contain tokens, headers, bodies, arguments or cursors. A JWT-shaped string in any audit field is removed. `name` is limited to 256 bytes and `rpc_id` to 128.
+
+Every sink also keeps a ring of the last 1024 sanitized events. `Reader.Recent` filters that ring by outcome, reason and route. The admin API reads this ring; this change does not add the admin API.
 
 `telemetry.metrics` is a bool, default false. When true, admin `/metrics` serves a Prometheus text registry (stdlib, no client library). These families are present at zero before any traffic:
 
