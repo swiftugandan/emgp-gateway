@@ -1,0 +1,22 @@
+version: 2
+project_name: emgp-gateway
+builds:
+  - id: emgp-gateway
+    main: ./cmd/emgp-gateway
+    binary: emgp-gateway
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/swiftugandan/emgp-gateway/internal/version.Version={{.Version}} -X github.com/swiftugandan/emgp-gateway/internal/version.Commit={{.ShortCommit}}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+archives:
+  - formats: [tar.gz]
+checksum:
+  name_template: checksums.txt
+snapshot:
+  version_template: "{{.Tag}}-next"
+changelog:
+  disable: true

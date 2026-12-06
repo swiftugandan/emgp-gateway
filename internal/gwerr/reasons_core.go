@@ -1,13 +1,13 @@
 package gwerr
 
 const (
-	ReasonRequestTooLarge           Reason = "request_too_large"
-	ReasonParseError                Reason = "parse_error"
-	ReasonInvalidRequest            Reason = "invalid_request"
-	ReasonInternalError             Reason = "internal_error"
-	ReasonUpstreamUnavailable       Reason = "upstream_unavailable"
-	ReasonUpstreamTimeout           Reason = "upstream_timeout"
-	ReasonUpstreamResponseTooLarge  Reason = "upstream_response_too_large"
+	ReasonRequestTooLarge          Reason = "request_too_large"
+	ReasonParseError               Reason = "parse_error"
+	ReasonInvalidRequest           Reason = "invalid_request"
+	ReasonInternalError            Reason = "internal_error"
+	ReasonUpstreamUnavailable      Reason = "upstream_unavailable"
+	ReasonUpstreamTimeout          Reason = "upstream_timeout"
+	ReasonUpstreamResponseTooLarge Reason = "upstream_response_too_large"
 )
 
 // RequestTooLarge is 413 / -32600 when the body exceeds limits.max_request_bytes.

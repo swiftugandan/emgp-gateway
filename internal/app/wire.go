@@ -27,17 +27,17 @@ import (
 // App is the wired gateway. Workstreams replace constructor bodies inside
 // their own packages. A change to this file needs a contract-change PR.
 type App struct {
-	Config           *config.Config
-	Logger           *slog.Logger
-	Metrics          telemetry.Metrics
-	Tracer           telemetry.Tracer
-	Audit            audit.Sink
-	Chains           map[string]*pipeline.Chain // keyed by route path
-	Routes           []config.Route
-	Metadata         identity.MetadataHandler
-	TaskStore        tasks.Store
-	CursorSealer     events.Sealer
-	closers          []io.Closer
+	Config       *config.Config
+	Logger       *slog.Logger
+	Metrics      telemetry.Metrics
+	Tracer       telemetry.Tracer
+	Audit        audit.Sink
+	Chains       map[string]*pipeline.Chain // keyed by route path
+	Routes       []config.Route
+	Metadata     identity.MetadataHandler
+	TaskStore    tasks.Store
+	CursorSealer events.Sealer
+	closers      []io.Closer
 }
 
 // New builds the pipeline from cfg by calling every workstream constructor.
@@ -153,6 +153,14 @@ func (a *App) Close() error {
 		}
 	}
 	return first
+}
+
+// MetricsHandler is the Prometheus-text endpoint (no-op in F0).
+func (a *App) MetricsHandler() http.Handler {
+	if a == nil || a.Metrics == nil {
+		return http.NotFoundHandler()
+	}
+	return a.Metrics.Handler()
 }
 
 // Handler returns the public MCP mux (path -> chain). The server package

@@ -21,11 +21,11 @@ type Listen struct {
 }
 
 type Admin struct {
-	Addr                   string `json:"addr"`
-	TokenEnv               string `json:"token_env"`
-	TLSCertFile            string `json:"tls_cert_file"`
-	TLSKeyFile             string `json:"tls_key_file"`
-	ConformanceReportPath  string `json:"conformance_report_path"`
+	Addr                  string `json:"addr"`
+	TokenEnv              string `json:"token_env"`
+	TLSCertFile           string `json:"tls_cert_file"`
+	TLSKeyFile            string `json:"tls_key_file"`
+	ConformanceReportPath string `json:"conformance_report_path"`
 }
 
 type Protocol struct {
@@ -64,13 +64,13 @@ type Revocation struct {
 // Route is one servers[] entry. Path is the public mount; Resource is the
 // canonical URI used for audience checks and RFC 9728 metadata.
 type Route struct {
-	ID               string     `json:"id"`
-	Path             string     `json:"path"`
-	Resource         string     `json:"resource"`
-	ScopesSupported  []string   `json:"scopes_supported"`
-	Upstream         Upstream   `json:"upstream"`
-	Policy           Policy     `json:"policy"`
-	Extensions       Extensions `json:"extensions"`
+	ID              string     `json:"id"`
+	Path            string     `json:"path"`
+	Resource        string     `json:"resource"`
+	ScopesSupported []string   `json:"scopes_supported"`
+	Upstream        Upstream   `json:"upstream"`
+	Policy          Policy     `json:"policy"`
+	Extensions      Extensions `json:"extensions"`
 }
 
 type Upstream struct {

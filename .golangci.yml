@@ -1,0 +1,41 @@
+run:
+  timeout: 5m
+  tests: true
+  modules-download-mode: readonly
+
+linters:
+  disable-all: true
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - gosec
+    - revive
+    - errorlint
+    - bodyclose
+    - noctx
+    - contextcheck
+    - misspell
+    - depguard
+
+linters-settings:
+  depguard:
+    rules:
+      core:
+        list-mode: strict
+        files:
+          - "$all"
+        allow:
+          - $gostd
+          - github.com/swiftugandan/emgp-gateway
+  gosec:
+    excludes:
+      - G104
+  revive:
+    rules:
+      - name: exported
+        disabled: true
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

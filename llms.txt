@@ -1,0 +1,11 @@
+# emgp-gateway
+
+emgp-gateway is an Apache-2.0 Go MCP gateway. It sits between MCP clients and an upstream MCP server.
+
+- Docs: docs/architecture.md, docs/contract.md, docs/config.md, docs/errors.md, docs/plan.md
+- Config schema: docs/config.md and internal/config/types.go
+- Error reasons: docs/errors.md
+- Conformance: third_party/emgp-conformance (EMGP suite v0.3.0, MIT, read-only)
+- Honest claim: the M1 target is to pass the 37 runnable tests of EMGP conformance suite v0.3.0. 14 planned tests are not yet automated by the suite. This is not a certification.
+
+Hard rules: never rewrite task IDs; stages and /readyz never POST to upstream /mcp; Mcp-Name only for tools/call, prompts/get, resources/read, tasks/get|update|cancel; resource URI comes from config, not listen.

@@ -8,9 +8,9 @@ import (
 )
 
 type Binding struct {
-	RouteID       string
-	PrincipalKey  string
-	EventName     string
+	RouteID      string
+	PrincipalKey string
+	EventName    string
 }
 
 var (

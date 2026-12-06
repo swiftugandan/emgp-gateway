@@ -9,11 +9,11 @@ import (
 )
 
 type Ownership struct {
-	RouteID       string
-	TaskID        string
-	PrincipalKey  string
-	CreatedAt     time.Time
-	ExpiresAt     time.Time
+	RouteID      string
+	TaskID       string
+	PrincipalKey string
+	CreatedAt    time.Time
+	ExpiresAt    time.Time
 }
 
 var ErrNotFound = errors.New("task ownership not found")
