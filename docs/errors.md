@@ -42,4 +42,18 @@ Identity reasons (`missing_token`, `invalid_token`, `insufficient_scope`) are ad
 
 <!-- owner: C -->
 
-Extension reasons (`task_not_owned`, `cursor_not_owned`, `invalid_cursor`, `unsafe_resource_uri`) are added by workstream C.
+## task_not_owned
+
+HTTP 403, JSON-RPC `-32003`. `tasks/get`, `tasks/update` or `tasks/cancel` named a task this principal does not own, or a task the gateway has no record of. Both cases use this reason so a caller cannot probe whether a task id exists. Nothing is sent upstream. Task ids are never rewritten.
+
+## cursor_not_owned
+
+HTTP 403, JSON-RPC `-32003`. `events/poll` presented a sealed cursor bound to a different principal. Nothing is sent upstream.
+
+## invalid_cursor
+
+HTTP 400, JSON-RPC `-32602`. `events/poll` presented a cursor that is malformed, forged or expired. A null or missing cursor is forwarded as is. Nothing is sent upstream for a bad cursor.
+
+## unsafe_resource_uri
+
+HTTP 400, JSON-RPC `-32602`. `resources/read` or `skills/get` named a URI with `.` or `..` segments (including percent-encoded forms), encoded `/` or `\`, a backslash, a NUL or control character, or more than 2048 bytes. Nothing is sent upstream. Skill bodies and digests are not rewritten.

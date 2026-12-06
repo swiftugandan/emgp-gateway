@@ -59,7 +59,13 @@ Auth fields: `auth.mode`, `authorization_servers`, `accepted_algs`, `require_typ
 
 <!-- owner: C -->
 
-`state.tasks`, `state.events.cursor_keys_env`, `servers[].extensions`.
+## State and extensions
+
+`state.tasks.store` is `memory` in M1. A shared store for multi-replica deployments is post-M1 (`P-1`). `state.tasks.max_ttl` caps how long a recorded task owner is kept. The recorder uses `min(ttlMs, max_ttl)` from a `resultType=task` response.
+
+`state.events.cursor_keys_env` names the environment variable that holds the HMAC key ring (`kid:base64(32 bytes),…`). The first key is active for sealing. Every key in the ring can verify. Default name is `EMGP_CURSOR_KEYS`. F0's `wire.go` calls `events.ParseKeyRing("")`, so the sealer reads `EMGP_CURSOR_KEYS` when the spec is empty. `state.events.cursor_ttl` is the sealed-cursor lifetime.
+
+`servers[].extensions.tasks`, `skills`, `ui` are `{ "enabled": true|false }`. `servers[].extensions.events` is `{ "enabled": true, "delivery": ["poll"] }`. M1 accepts `poll` only.
 
 <!-- owner: D -->
 
