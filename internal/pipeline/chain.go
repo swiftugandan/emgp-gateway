@@ -147,6 +147,11 @@ func (c *Chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := c.runPhase(ctx, ex, PhaseAuthenticate); err != nil {
+		// Auth runs before parse (bearer is on the request). Keep jsonrpc
+		// id from the already-read body so --audit can match by rpc_id.
+		if id := extractID(body); len(id) > 0 && string(bytes.TrimSpace(id)) != "null" {
+			ex.Req = &mcp.Request{ID: id}
+		}
 		c.finish(ctx, w, ex, start, err, stageName(err, "authenticate"), reasonOf(err))
 		return
 	}
