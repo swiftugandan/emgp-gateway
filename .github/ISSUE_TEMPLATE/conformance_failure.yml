@@ -1,0 +1,54 @@
+name: Conformance failure
+description: A test of the vendored EMGP conformance suite fails, errors or is skipped when it should not be.
+labels: ["type:bug", "type:test"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when a test in the EMGP conformance suite (`third_party/emgp-conformance/`) gives an unexpected result against the gateway.
+        Reports from the suite contain no tokens, but please check before you paste.
+  - type: input
+    id: test-id
+    attributes:
+      label: Test ID(s)
+      description: For example `CORE-17` or `AUTHN-03`.
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - FAIL
+        - ERROR
+        - SKIP (a test that should run)
+        - PASS, but it should not
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Runner output for the test
+      description: The relevant part of the report (JSON or console).
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Gateway version or commit
+    validations:
+      required: true
+  - type: input
+    id: suite
+    attributes:
+      label: Suite version
+      value: "0.3.0"
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Gateway config and run setup
+      description: Config (secrets removed), replicas, and any non-default environment variables.
+      render: json

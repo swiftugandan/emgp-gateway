@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work the way the docs or the code say it should.
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not use this form for security problems.** Use the private "Report a vulnerability" option on the Security tab instead.
+        Please remove tokens, secrets and private URLs from anything you paste.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest config and request that shows the problem.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Output of `emgp-gateway version`, or the commit hash if you built from source.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, architecture and Go version, or the container image tag.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Redact any tokens first.
+      render: text

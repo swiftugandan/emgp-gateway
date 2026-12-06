@@ -1,0 +1,21 @@
+# Build and test output
+/bin/
+/dist/
+/artifacts/
+/coverage*
+*.out
+*.test
+*.prof
+
+# Secrets and key material: nothing like this belongs in the repo
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+
+# Editors, OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

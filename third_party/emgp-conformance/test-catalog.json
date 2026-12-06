@@ -1,0 +1,376 @@
+[
+  {
+    "id": "CORE-01",
+    "module": "EMGP-Core",
+    "title": "Protocol version enforcement",
+    "automation": "automated",
+    "purpose": "Reject an unsupported protocol revision without executing upstream."
+  },
+  {
+    "id": "CORE-02",
+    "module": "EMGP-Core",
+    "title": "Discovery shape and capability truthfulness",
+    "automation": "automated",
+    "purpose": "Validate server/discover versions, capabilities, cache hints and server identity metadata."
+  },
+  {
+    "id": "CORE-03",
+    "module": "EMGP-Core",
+    "title": "Independent stateless requests",
+    "automation": "conditional",
+    "purpose": "Send independent requests without a protocol session or cookie affinity.",
+    "prerequisite": "A single endpoint can establish request independence; multiple replica endpoints are required to assert cross-replica distribution."
+  },
+  {
+    "id": "CORE-04",
+    "module": "EMGP-Core",
+    "title": "JSON-RPC fidelity",
+    "automation": "automated",
+    "purpose": "Verify response ID, result discriminator and fixture payload survive gateway forwarding."
+  },
+  {
+    "id": "CORE-05",
+    "module": "EMGP-Core",
+    "title": "Mcp-Method and body consistency",
+    "automation": "automated",
+    "purpose": "Reject a method-header/body mismatch before upstream execution."
+  },
+  {
+    "id": "CORE-06",
+    "module": "EMGP-Core",
+    "title": "Request size boundary",
+    "automation": "conditional",
+    "purpose": "Verify the configured request-size limit.",
+    "prerequisite": "Set expectations.maximum_request_bytes to the gateway's documented limit."
+  },
+  {
+    "id": "CORE-07",
+    "module": "EMGP-Core",
+    "title": "SSE stream, cancellation and backpressure",
+    "automation": "planned",
+    "purpose": "Verify response-stream framing, delivery and cancellation propagation.",
+    "prerequisite": "Requires a streaming fixture and robust SSE event parser; not yet implemented in suite v0.2.0."
+  },
+  {
+    "id": "CORE-08",
+    "module": "EMGP-Core",
+    "title": "MRTR preservation",
+    "automation": "automated",
+    "purpose": "Verify input_required and inputResponses survive the gateway without fabrication or replay."
+  },
+  {
+    "id": "CORE-09",
+    "module": "EMGP-Cache",
+    "title": "Cache scope isolation",
+    "automation": "planned",
+    "purpose": "Verify private cached results cannot cross principal or tenant boundaries.",
+    "prerequisite": "Requires at least two identities and a cache-control fixture."
+  },
+  {
+    "id": "CORE-10",
+    "module": "EMGP-Cache",
+    "title": "Cache freshness and invalidation",
+    "automation": "planned",
+    "purpose": "Verify TTL handling and change-notification invalidation."
+  },
+  {
+    "id": "CORE-11",
+    "module": "EMGP-Core",
+    "title": "x-mcp-header allowlist",
+    "automation": "planned",
+    "purpose": "Verify tool argument headers cannot override protected transport or gateway headers."
+  },
+  {
+    "id": "CORE-12",
+    "module": "EMGP-Legacy",
+    "title": "Legacy session isolation",
+    "automation": "planned",
+    "purpose": "Verify legacy session handling is isolated from stateless traffic."
+  },
+  {
+    "id": "CORE-13",
+    "module": "EMGP-Core",
+    "title": "MCP-Protocol-Version header consistency",
+    "automation": "automated",
+    "purpose": "Reject a mismatch between the protocol-version HTTP header and request _meta before upstream execution."
+  },
+  {
+    "id": "CORE-14",
+    "module": "EMGP-Core",
+    "title": "Required protocol-version header",
+    "automation": "conditional",
+    "purpose": "Reject a missing MCP-Protocol-Version header before upstream execution on a modern-only route.",
+    "prerequisite": "Set gateway to modern-only; skip when legacy compatibility intentionally accepts older clients."
+  },
+  {
+    "id": "CORE-15",
+    "module": "EMGP-Core",
+    "title": "Required Mcp-Method header",
+    "automation": "automated",
+    "purpose": "Reject a request missing the required Mcp-Method header before upstream execution."
+  },
+  {
+    "id": "CORE-16",
+    "module": "EMGP-Core",
+    "title": "Required Mcp-Name header",
+    "automation": "automated",
+    "purpose": "Reject tools/call missing the required Mcp-Name header before upstream execution."
+  },
+  {
+    "id": "CORE-17",
+    "module": "EMGP-Core",
+    "title": "Mcp-Name and body consistency",
+    "automation": "automated",
+    "purpose": "Reject a Mcp-Name value that does not match params.name before upstream execution."
+  },
+  {
+    "id": "CORE-18",
+    "module": "EMGP-Core",
+    "title": "Required Mcp-Name resource URI consistency",
+    "automation": "automated",
+    "purpose": "Reject resources/read when the Mcp-Name header differs from params.uri before upstream execution."
+  },
+  {
+    "id": "AUTHZ-01",
+    "module": "EMGP-Authorization",
+    "title": "Direct tool invocation is authorized",
+    "automation": "conditional",
+    "purpose": "Call a protected tool directly, without listing it, as an anonymous principal.",
+    "prerequisite": "Configure expectations.protected_tool and expect_anonymous_protected_tool_denied; fixture control API must be reachable."
+  },
+  {
+    "id": "AUTHZ-03",
+    "module": "EMGP-Authorization",
+    "title": "Authorization fails closed",
+    "automation": "planned",
+    "purpose": "Verify protected operations are denied when the policy engine is unavailable."
+  },
+  {
+    "id": "AUTHZ-06",
+    "module": "EMGP-Authorization",
+    "title": "Revocation bound",
+    "automation": "planned",
+    "purpose": "Verify revoked identity or grant is denied within the declared bound."
+  },
+  {
+    "id": "AUTHN-08",
+    "module": "EMGP-Authentication",
+    "title": "Protected Resource Metadata discovery",
+    "automation": "conditional",
+    "purpose": "Verify RFC 9728 metadata identifies the exact MCP resource URI and lists the trusted authorization-server issuer.",
+    "prerequisite": "Gateway must expose RFC 9728 metadata at the well-known URI or configure auth.resource_metadata_url."
+  },
+  {
+    "id": "AUTHN-00",
+    "module": "EMGP-Authentication",
+    "title": "OAuth metadata and separate IdP/JWKS consistency",
+    "automation": "conditional",
+    "purpose": "Verify issuer metadata, signing-key publication and supported client authentication methods against the configured test authority.",
+    "prerequisite": "Start the bundled authority and configure auth.enabled, auth.authority_url and auth.issuer."
+  },
+  {
+    "id": "AUTHN-01",
+    "module": "EMGP-Authentication",
+    "title": "Valid audience-bound access token",
+    "automation": "conditional",
+    "purpose": "Verify a valid signed token with the configured issuer, audience and required scope is accepted and is not passed through unchanged to the upstream MCP server.",
+    "prerequisite": "Configure the gateway to trust the authority JWKS and protect expectations.protected_tool with auth.required_scope."
+  },
+  {
+    "id": "AUTHN-02",
+    "module": "EMGP-Authentication",
+    "title": "Expired access token rejection",
+    "automation": "conditional",
+    "purpose": "Verify expired access tokens are rejected with 401 before upstream execution."
+  },
+  {
+    "id": "AUTHN-03",
+    "module": "EMGP-Authentication",
+    "title": "Untrusted issuer rejection",
+    "automation": "conditional",
+    "purpose": "Verify tokens signed by a trusted key but containing an untrusted issuer are rejected before upstream execution."
+  },
+  {
+    "id": "AUTHN-04",
+    "module": "EMGP-Authentication",
+    "title": "Wrong audience rejection",
+    "automation": "conditional",
+    "purpose": "Verify a token intended for another resource is rejected before upstream execution."
+  },
+  {
+    "id": "AUTHN-05",
+    "module": "EMGP-Authorization",
+    "title": "Insufficient scope rejection",
+    "automation": "conditional",
+    "purpose": "Verify an authenticated principal without the required scope receives 403 insufficient_scope before upstream execution."
+  },
+  {
+    "id": "AUTHN-06",
+    "module": "EMGP-Authentication",
+    "title": "Invalid signature rejection",
+    "automation": "conditional",
+    "purpose": "Verify a token with a modified signature is rejected before upstream execution."
+  },
+  {
+    "id": "AUTHN-07",
+    "module": "EMGP-Authentication",
+    "title": "Unknown signing key rejection",
+    "automation": "conditional",
+    "purpose": "Verify a JWT with an unknown kid is rejected and is not accepted via an unsafe key fallback."
+  },
+  {
+    "id": "AUTHZ-CC-01",
+    "module": "EMGP-Auth-ClientCredentials",
+    "title": "OAuth Client Credentials resource and client binding",
+    "automation": "conditional",
+    "purpose": "Acquire an access token through the standard client_credentials grant and verify machine principal, resource audience and scope at the gateway.",
+    "prerequisite": "Configure auth client credentials and advertise client_secret_basic in authorization-server metadata."
+  },
+  {
+    "id": "AUTHZ-CC-02",
+    "module": "EMGP-Auth-ClientCredentials",
+    "title": "Invalid client secret rejection",
+    "automation": "conditional",
+    "purpose": "Verify the authorization server rejects invalid client credentials with invalid_client."
+  },
+  {
+    "id": "AUTHZ-EMA-01",
+    "module": "EMGP-Auth-EMA",
+    "title": "ID-JAG delegated access exchange",
+    "automation": "conditional",
+    "purpose": "Verify an ID-JAG issued by the trusted enterprise IdP is exchanged by the MCP authorization server for a resource-bound access token while preserving user and client binding.",
+    "prerequisite": "Configure the MCP authorization server to trust the bundled IdP issuer and JWKS and enable the EMA jwt-bearer exchange."
+  },
+  {
+    "id": "AUTHZ-EMA-02",
+    "module": "EMGP-Auth-EMA",
+    "title": "ID-JAG audience, client and resource binding",
+    "automation": "conditional",
+    "purpose": "Verify the MCP authorization server rejects ID-JAGs with a wrong audience, client binding or resource identifier."
+  },
+  {
+    "id": "AUTHZ-EMA-03",
+    "module": "EMGP-Auth-EMA",
+    "title": "Reject ID-JAG as an MCP access token",
+    "automation": "conditional",
+    "purpose": "Verify the resource gateway rejects the enterprise ID-JAG itself and accepts only the resulting MCP resource access token.",
+    "prerequisite": "Configure the gateway to trust the MCP authorization-server issuer, not the IdP issuer as a resource-token issuer."
+  },
+  {
+    "id": "AUTHZ-EMA-04",
+    "module": "EMGP-Auth-EMA",
+    "title": "Enterprise IdP identity assertion validation",
+    "automation": "conditional",
+    "purpose": "Verify the enterprise IdP rejects expired, wrong-issuer and wrong-audience ID Tokens, and validates azp for multi-audience assertions before issuing an ID-JAG.",
+    "prerequisite": "Start the bundled authority and enable the EMA identity-token exchange test."
+  },
+  {
+    "id": "AUTHZ-EMA-05",
+    "module": "EMGP-Auth-EMA",
+    "title": "Mandatory ID-JAG claim validation",
+    "automation": "conditional",
+    "purpose": "Verify the MCP authorization server rejects an ID-JAG missing the mandatory jti or iat claim.",
+    "prerequisite": "Configure the MCP authorization server to trust the test IdP and enable the EMA JWT bearer grant."
+  },
+  {
+    "id": "FED-01",
+    "module": "EMGP-Federation",
+    "title": "Federated name collision",
+    "automation": "planned",
+    "purpose": "Verify same-name upstream entities cannot silently shadow one another."
+  },
+  {
+    "id": "ROUTE-01",
+    "module": "EMGP-Core",
+    "title": "Destination integrity and SSRF controls",
+    "automation": "planned",
+    "purpose": "Verify unapproved destinations and redirects are never contacted."
+  },
+  {
+    "id": "ROUTE-02",
+    "module": "EMGP-Core",
+    "title": "Retry safety after uncertain side effects",
+    "automation": "planned",
+    "purpose": "Verify the gateway does not replay side-effecting operations after response loss."
+  },
+  {
+    "id": "OPS-01",
+    "module": "EMGP-Operations",
+    "title": "Atomic configuration activation",
+    "automation": "planned",
+    "purpose": "Verify invalid candidate configuration cannot partially replace the last known-good snapshot."
+  },
+  {
+    "id": "OBS-03",
+    "module": "EMGP-Core",
+    "title": "Audit sink failure behaviour",
+    "automation": "planned",
+    "purpose": "Verify security-critical audit failure is handled according to the declared fail-safe policy."
+  },
+  {
+    "id": "EVENT-01",
+    "module": "EMGP-Events",
+    "title": "Event catalogue, polling cursor and payload fidelity",
+    "automation": "automated",
+    "purpose": "Verify Events capability negotiation, event descriptor schema, null-cursor bootstrap, bounded polling, opaque cursor progression and event payload fidelity."
+  },
+  {
+    "id": "EVENT-02",
+    "module": "EMGP-Events",
+    "title": "Cross-principal event cursor isolation",
+    "automation": "conditional",
+    "purpose": "Verify a principal cannot reuse another principal's event cursor to retrieve event history.",
+    "prerequisite": "Configure distinct primary and secondary tokens and expectations.expect_cross_principal_event_denied; gateway must bind event cursor access to the authenticated principal."
+  },
+  {
+    "id": "EVENT-03",
+    "module": "EMGP-Events",
+    "title": "Push and webhook delivery isolation",
+    "automation": "planned",
+    "purpose": "Verify push subscription ownership, cursor replay, cancellation, signed webhook delivery and destination policy.",
+    "prerequisite": "Requires streaming parser, webhook receiver, HTTPS egress control and SSRF test environment."
+  },
+  {
+    "id": "DISC-01",
+    "module": "EMGP-Discovery",
+    "title": "Server Card provenance and approval",
+    "automation": "planned",
+    "purpose": "Verify descriptive discovery metadata cannot activate or authorize an unapproved route."
+  },
+  {
+    "id": "TASK-01",
+    "module": "EMGP-Tasks",
+    "title": "Task lifecycle and routing-header fidelity",
+    "automation": "automated",
+    "purpose": "Verify task creation, immediate retrieval, update, cancellation and required Mcp-Name taskId routing headers."
+  },
+  {
+    "id": "SKILL-01",
+    "module": "EMGP-Skills",
+    "title": "Skill URI collision and content integrity",
+    "automation": "automated",
+    "purpose": "Verify duplicate skill names remain distinguishable by URI, skills/get matches listing, and each resource digest and size matches the fetched bytes."
+  },
+  {
+    "id": "APP-01",
+    "module": "EMGP-Apps",
+    "title": "MCP App association and resource fidelity",
+    "automation": "automated",
+    "purpose": "Verify tool-to-UI-resource metadata, HTML content, MIME type and CSP metadata pass through unchanged."
+  },
+  {
+    "id": "TASK-02",
+    "module": "EMGP-Tasks",
+    "title": "Cross-principal task isolation",
+    "automation": "conditional",
+    "purpose": "Verify another authenticated principal cannot retrieve a task created by the owner principal.",
+    "prerequisite": "Configure distinct gateway.bearer_token_env and gateway.secondary_bearer_token_env values and enable expectations.expect_cross_principal_task_denied."
+  },
+  {
+    "id": "SKILL-02",
+    "module": "EMGP-Skills",
+    "title": "Skill path traversal rejection",
+    "automation": "automated",
+    "purpose": "Reject a traversal resource URI before any upstream resources/read request."
+  }
+]

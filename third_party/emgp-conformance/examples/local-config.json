@@ -1,0 +1,63 @@
+{
+  "profile_version": "0.3.0",
+  "gateway": {
+    "name": "Local EMGP test gateway",
+    "endpoint": "http://127.0.0.1:8080/mcp",
+    "protocol_version": "2026-07-28",
+    "timeout": "8s",
+    "bearer_token_env": "EMGP_TEST_TOKEN",
+    "secondary_bearer_token_env": "EMGP_OTHER_PRINCIPAL_TOKEN",
+    "headers": {},
+    "replica_endpoints": []
+  },
+  "fixture": {
+    "control_url": "http://127.0.0.1:8091/__control"
+  },
+  "expectations": {
+    "server_info_name": "emgp-fixture",
+    "require_server_info": true,
+    "required_capability_paths": [
+      "tools"
+    ],
+    "protected_tool": "protected_action",
+    "expect_anonymous_protected_tool_denied": false,
+    "allow_missing_protocol_header_legacy": false,
+    "maximum_request_bytes": 0
+  },
+  "run": {
+    "include": [
+      "CORE-01",
+      "CORE-02",
+      "CORE-04",
+      "CORE-05",
+      "CORE-08",
+      "CORE-13",
+      "CORE-14",
+      "CORE-15",
+      "CORE-16",
+      "CORE-17",
+      "CORE-18",
+      "TASK-01",
+      "SKILL-01",
+      "SKILL-02",
+      "APP-01",
+      "EVENT-01"
+    ],
+    "exclude": [],
+    "report_path": "artifacts/emgp-report.json",
+    "junit_path": "artifacts/emgp-junit.xml",
+    "max_body_bytes": 4194304
+  },
+  "auth": {
+    "enabled": false,
+    "authority_url": "http://127.0.0.1:8092",
+    "issuer": "http://127.0.0.1:8092/as",
+    "audience": "http://127.0.0.1:8080/mcp",
+    "client_id": "emgp-test-client",
+    "client_secret_env": "EMGP_AUTH_CLIENT_SECRET",
+    "admin_token_env": "EMGP_AUTH_ADMIN_TOKEN",
+    "required_scope": "mcp:read",
+    "idp_client_id": "emgp-enterprise-idp-client",
+    "idp_client_secret_env": "EMGP_AUTH_IDP_CLIENT_SECRET"
+  }
+}
