@@ -51,7 +51,7 @@ func NewWithSink(cfg *config.Config, auditWriter io.Writer) (*App, error) {
 		return nil, fmt.Errorf("app: nil config")
 	}
 	logger := telemetry.NewLogger(cfg.Log)
-	metrics, tracer := telemetry.Noop()
+	metrics, tracer := telemetry.New(cfg.Telemetry)
 	sink := audit.Sink(audit.NewStdoutSink(auditWriter))
 
 	authenticator := jwt.NewAuthenticator(cfg.Auth)
