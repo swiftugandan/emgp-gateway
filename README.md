@@ -81,6 +81,7 @@ See [docs/architecture.md](docs/architecture.md), [docs/contract.md](docs/contra
 | [docs/extensions.md](docs/extensions.md) | Tasks, skills, events, MCP Apps |
 | [docs/deployment.md](docs/deployment.md) | Binary, container, Compose, Kubernetes |
 | [docs/extending.md](docs/extending.md) | Adding a Stage, Hook or CredentialSource |
+| [docs/observability.md](docs/observability.md) | Logs, metrics, traces, audit |
 | [docs/adr/](docs/adr/) | Architecture decisions |
 | [llms.txt](llms.txt) | Short index for agents |
 

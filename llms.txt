@@ -18,6 +18,7 @@ Hard rules: never rewrite task IDs; stages and /readyz never POST to upstream /m
 - docs/extensions.md
 - docs/deployment.md
 - docs/extending.md
+- docs/observability.md
 - docs/plan.md
 - docs/adr/README.md
 - deploy/README.md

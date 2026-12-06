@@ -50,7 +50,9 @@ First M1 release candidate. `make conformance` is 37 PASS, 0 pending, 14 SKIP ag
 - Read-only admin JSON API v1; loopback is the TCP peer, not `Host` (#34, #69).
 - `status` table and `doctor` (#35, #70).
 - Prometheus registry and W3C `traceparent` (#36, #62).
-- Compose quickstart with a shared network namespace, and a non-root Kubernetes sketch (#37 compose half, #66). Client example files are still open on #37.
+- Compose quickstart with a shared network namespace, and a non-root Kubernetes sketch (#37, #66).
+- MCP client examples in `examples/clients/` for Claude Desktop, Cursor, VS Code, Codex CLI and MCP Inspector (#37, #81).
+- Deployment, extending and observability docs (`docs/deployment.md`, `docs/extending.md`, `docs/observability.md`) (#39, #82).
 - Goreleaser snapshot, SPDX SBOMs, distroless multi-arch image, and keyless cosign on tag releases only (#38, #67).
 
 ### Changed
