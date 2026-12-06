@@ -223,7 +223,10 @@ func TestProtocolHeader(t *testing.T) {
 				ProtocolVersion:    "2099-01-01",
 			},
 		}
-		mustReject(t, s.Handle(context.Background(), ex), gwerr.RPCUnsupportedProtocolVersion, gwerr.ReasonUnsupportedProtocolVersion)
+		ge := mustReject(t, s.Handle(context.Background(), ex), gwerr.RPCUnsupportedProtocolVersion, gwerr.ReasonUnsupportedProtocolVersion)
+		if ge.Data["requested"] != "2099-01-01" {
+			t.Fatalf("requested %v", ge.Data["requested"])
+		}
 	})
 	t.Run("empty meta does not mismatch a present header", func(t *testing.T) {
 		ex := &pipeline.Exchange{
