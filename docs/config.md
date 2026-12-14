@@ -72,7 +72,7 @@ Workstreams add validation only in `internal/config/validate_<area>.go`. Changin
 - `auth.clock_skew`: applied to `exp`, `nbf` and `iat`. Default `60s`.
 - `auth.jwks_min_refresh`: an unknown `kid` triggers one fetch after this interval, then rejection. Other keys are never tried. Default `30s`.
 - `auth.revocation.introspection_url`: RFC 7662 endpoint consulted after JWT validation. Empty disables introspection. HTTP is allowed only for loopback; redirects are not followed; the response is capped at 64 KiB.
-- `auth.revocation.bound`: declared revocation-latency bound. A positive introspection result is cached for at most this duration, so a revoke is denied within the bound. `0s` means every request is introspected. Default `0s` (no positive cache) when the URL is set.
+- `auth.revocation.bound`: declared revocation-latency bound. A positive introspection result is cached for at most this duration, so a revoke is denied within the bound. `0s` means every request is introspected. Inactive results are cached for 5 minutes (or the bound, whichever is longer). Introspection errors are not cached and fail closed.
 - `auth.revocation.client_id`, `client_secret_env`, `client_secret_file`: `client_secret_basic` credentials for the introspection endpoint. Required when `introspection_url` is set. Secrets are references only.
 
 When introspection is configured, a revoked or inactive token is HTTP 401 `invalid_token` and never reaches upstream. Introspection errors fail closed (same 401). These `client_*` fields are new on the existing `Revocation` struct (contract change).

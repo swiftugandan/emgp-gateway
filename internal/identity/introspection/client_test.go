@@ -425,7 +425,7 @@ func TestWithClientAndHTTPSURL(t *testing.T) {
 	c.WithClient(nil)
 	c.WithClient(&http.Client{
 		Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			return nil, failFetch
+			return nil, errFetch
 		}),
 	})
 	active, err := c.Active(context.Background(), token)
@@ -516,7 +516,7 @@ func TestBoundLongerThanDefaultInactiveTTL(t *testing.T) {
 	}
 }
 
-var failFetch = errors.New("forced transport error")
+var errFetch = errors.New("forced transport error")
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
