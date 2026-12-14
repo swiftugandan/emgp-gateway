@@ -47,6 +47,10 @@ func NewClient(cfg config.Config, token string) (*Client, error) {
 }
 
 func (c *Client) Send(ctx context.Context, endpoint string, body map[string]any, methodHeader, nameHeader, protocolHeader string, tokenOverride *string) (MCPResponse, error) {
+	return c.send(ctx, endpoint, body, methodHeader, nameHeader, protocolHeader, tokenOverride, nil)
+}
+
+func (c *Client) send(ctx context.Context, endpoint string, body map[string]any, methodHeader, nameHeader, protocolHeader string, tokenOverride *string, extra http.Header) (MCPResponse, error) {
 	payload, err := json.Marshal(body)
 	if err != nil {
 		return MCPResponse{}, err
@@ -81,6 +85,12 @@ func (c *Client) Send(ctx context.Context, endpoint string, body map[string]any,
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	for k, vs := range extra {
+		if len(vs) == 0 {
+			continue
+		}
+		req.Header.Set(k, vs[0])
 	}
 
 	resp, err := c.http.Do(req)

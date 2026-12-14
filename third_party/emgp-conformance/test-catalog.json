@@ -47,9 +47,9 @@
     "id": "CORE-07",
     "module": "EMGP-Core",
     "title": "SSE stream, cancellation and backpressure",
-    "automation": "planned",
+    "automation": "automated",
     "purpose": "Verify response-stream framing, delivery and cancellation propagation.",
-    "prerequisite": "Requires a streaming fixture and robust SSE event parser; not yet implemented in suite v0.2.0."
+    "prerequisite": "Fixture control API must be reachable. The fixture tool stream_sse emits SSE; client disconnect must cancel upstream and the first event must not be withheld until later paced chunks."
   },
   {
     "id": "CORE-08",
@@ -77,8 +77,9 @@
     "id": "CORE-11",
     "module": "EMGP-Core",
     "title": "x-mcp-header allowlist",
-    "automation": "planned",
-    "purpose": "Verify tool argument headers cannot override protected transport or gateway headers."
+    "automation": "automated",
+    "purpose": "Verify tool argument headers cannot override protected transport or gateway headers.",
+    "prerequisite": "Fixture control API must be reachable. The fixture tool header_probe advertises x-mcp-header Region."
   },
   {
     "id": "CORE-12",
@@ -142,15 +143,17 @@
     "id": "AUTHZ-03",
     "module": "EMGP-Authorization",
     "title": "Authorization fails closed",
-    "automation": "planned",
-    "purpose": "Verify protected operations are denied when the policy engine is unavailable."
+    "automation": "conditional",
+    "purpose": "Verify protected operations are denied when the policy engine is unavailable.",
+    "prerequisite": "Set hooks.policy_unavailable_command_env and hooks.policy_restore_command_env to absolute executables that fail and restore the policy engine. Fixture control API must be reachable."
   },
   {
     "id": "AUTHZ-06",
     "module": "EMGP-Authorization",
     "title": "Revocation bound",
-    "automation": "planned",
-    "purpose": "Verify revoked identity or grant is denied within the declared bound."
+    "automation": "conditional",
+    "purpose": "Verify revoked identity or grant is denied within the declared bound.",
+    "prerequisite": "Configure auth.enabled, the local test authority, and expectations.revocation_bound. The gateway must consult the authority's RFC 7662 introspection (or equivalent) within that bound."
   },
   {
     "id": "AUTHN-08",
@@ -283,29 +286,33 @@
     "id": "ROUTE-01",
     "module": "EMGP-Core",
     "title": "Destination integrity and SSRF controls",
-    "automation": "planned",
-    "purpose": "Verify unapproved destinations and redirects are never contacted."
+    "automation": "automated",
+    "purpose": "Verify unapproved destinations and redirects are never contacted.",
+    "prerequisite": "Fixture control API must be reachable. The fixture tool ssrf_redirect issues an HTTP redirect to an unapproved same-host trap; the trap must not be contacted."
   },
   {
     "id": "ROUTE-02",
     "module": "EMGP-Core",
     "title": "Retry safety after uncertain side effects",
-    "automation": "planned",
-    "purpose": "Verify the gateway does not replay side-effecting operations after response loss."
+    "automation": "automated",
+    "purpose": "Verify the gateway does not replay side-effecting operations after response loss.",
+    "prerequisite": "Fixture control API must be reachable. The fixture tool unsafe_write applies a side effect then drops the connection."
   },
   {
     "id": "OPS-01",
     "module": "EMGP-Operations",
     "title": "Atomic configuration activation",
-    "automation": "planned",
-    "purpose": "Verify invalid candidate configuration cannot partially replace the last known-good snapshot."
+    "automation": "conditional",
+    "purpose": "Verify invalid candidate configuration cannot partially replace the last known-good snapshot.",
+    "prerequisite": "Set hooks.config_reload_invalid_command_env to an absolute executable that triggers a reload of invalid configuration."
   },
   {
     "id": "OBS-03",
     "module": "EMGP-Core",
     "title": "Audit sink failure behaviour",
-    "automation": "planned",
-    "purpose": "Verify security-critical audit failure is handled according to the declared fail-safe policy."
+    "automation": "conditional",
+    "purpose": "Verify security-critical audit failure is handled according to the declared fail-safe policy.",
+    "prerequisite": "Set hooks.audit_on_failure to fail_open or fail_closed and provide hooks.audit_fail_command_env and hooks.audit_restore_command_env executables."
   },
   {
     "id": "EVENT-01",

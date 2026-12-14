@@ -6,17 +6,18 @@ This directory is a vendored copy of the EMGP conformance suite. It is a separat
 |---|---|
 | Suite | EMGP conformance suite |
 | Version | 0.3.0 (EMGP profile 0.3.0, MCP baseline `2026-07-28`) |
-| Source | Supplied by Swift Ugandan as a zip archive, 6 Dec 2026. No public upstream repository was found at that date |
-| Zip SHA-256 | `53064c4cdade509cbc1ec2300287bbb92dbfdefaf2726561cd30eab3fedb6fed` |
+| Source repository | https://github.com/swiftugandan/emgp-conformance |
+| Source tag | untagged |
+| Source commit | `13042310e77f26e0a40248994ac032de072f86cb` |
 | Copyright | Copyright (c) 2026 EMGP project contributors |
 | Licence | MIT (see `LICENSE` in this directory) |
-| Local modifications | None. Files are byte-identical to the zip, except that the compiled binary `bin/emgp-conformance` is left out |
+| Local modifications | None. Files are byte-identical to source commit `13042310e77f26e0a40248994ac032de072f86cb`, except that this gateway-specific record is added |
 | Added by this repository | This file only |
 
 ## Tree digest
 
 ```
-54f797de5189dda8447775261db77c285d7c6140af9ed97d98f588800a628a02
+7fffd62e0b3d5799d2c6fb2de10e2ce628eb62ed760e98b811efbda30935a94d
 ```
 
 Computed over every file in this directory except `UPSTREAM.md`, with this command (GNU coreutils), run from this directory:
@@ -25,4 +26,4 @@ Computed over every file in this directory except `UPSTREAM.md`, with this comma
 find . -type f ! -name UPSTREAM.md -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum
 ```
 
-The foundation work adds a script that recomputes this digest in CI, so any accidental edit fails the build.
+The suite is pinned by this tree digest because commit `13042310e77f26e0a40248994ac032de072f86cb` is not yet an immutable release tag. CI recomputes the digest; any accidental edit fails the build.

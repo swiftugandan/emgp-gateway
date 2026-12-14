@@ -23,14 +23,23 @@ const (
 )
 
 type Server struct {
-	mu       sync.Mutex
-	requests map[string]int
-	tools    map[string]int
-	last     map[string]any
-	tasks    map[string]map[string]any
-	nextTask int
-	skills   []map[string]any
-	files    map[string]string
+	mu           sync.Mutex
+	requests     map[string]int
+	tools        map[string]int
+	sideEffects  map[string]int
+	drops        int
+	cancels      map[string]int
+	streamWrites map[string]int
+	trapHits     int
+	trapHTTP     *http.Server
+	trapHTTPS    *http.Server
+	trapHTTPURL  string
+	trapHTTPSURL string
+	last         map[string]any
+	tasks        map[string]map[string]any
+	nextTask     int
+	skills       []map[string]any
+	files        map[string]string
 }
 
 type request struct {
@@ -42,11 +51,14 @@ type request struct {
 
 func New() *Server {
 	s := &Server{
-		requests: map[string]int{},
-		tools:    map[string]int{},
-		last:     map[string]any{},
-		tasks:    map[string]map[string]any{},
-		files:    map[string]string{},
+		requests:     map[string]int{},
+		tools:        map[string]int{},
+		sideEffects:  map[string]int{},
+		cancels:      map[string]int{},
+		streamWrites: map[string]int{},
+		last:         map[string]any{},
+		tasks:        map[string]map[string]any{},
+		files:        map[string]string{},
 	}
 	s.initSkills()
 	s.files["ui://emgp-fixture/dashboard"] = "<!doctype html><html><head><title>EMGP fixture</title></head><body><main id=\"emgp-app-resource-integrity\">Fixture dashboard</main></body></html>"
@@ -55,12 +67,16 @@ func New() *Server {
 
 func Serve(ctx context.Context, addr string) error {
 	s := New()
+	if err := s.StartTraps(); err != nil {
+		return err
+	}
 	server := &http.Server{Addr: addr, Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = server.Shutdown(shutdownCtx)
+		s.CloseTraps()
 	}()
 	err := server.ListenAndServe()
 	if err == http.ErrServerClosed {
@@ -72,6 +88,7 @@ func Serve(ctx context.Context, addr string) error {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/mcp", s.handleMCP)
+	mux.HandleFunc("/__ssrf/hop", s.handleSSRFHop)
 	mux.HandleFunc("/__control/stats", s.handleStats)
 	mux.HandleFunc("/__control/reset", s.handleReset)
 	return mux
@@ -111,6 +128,13 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		"eventName":                 req.Params["name"],
 		"eventCursor":               req.Params["cursor"],
 		"authorizationHeaderDigest": authorizationDigest(r.Header.Get("Authorization")),
+		"connectionDropped":         false,
+		"sideEffectNonce":           "",
+		"mcpParamRegion":            r.Header.Get("Mcp-Param-Region"),
+		"injectedProbe":             r.Header.Get("X-Emgp-Injected"),
+		"mcpSessionId":              r.Header.Get("Mcp-Session-Id"),
+		"proxyAuthorizationPresent": r.Header.Get("Proxy-Authorization") != "",
+		"teHeader":                  r.Header.Get("TE"),
 	}
 	if req.Method == "tools/call" {
 		name, _ := req.Params["name"].(string)
@@ -147,13 +171,17 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 				map[string]any{"name": "echo", "description": "Returns its input for gateway conformance checks.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"value": map[string]any{"type": "string"}}}},
 				map[string]any{"name": "requires_input", "description": "Returns an MRTR input request before completion.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}},
 				map[string]any{"name": "protected_action", "description": "Used to verify gateway-side authorization before upstream execution.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}},
+				map[string]any{"name": "unsafe_write", "description": "Non-idempotent fixture tool: records a side effect then drops the connection.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"nonce": map[string]any{"type": "string"}}}},
+				map[string]any{"name": "stream_sse", "description": "Returns a deterministic SSE progress stream, optional cancellation wait, or a large-chunk backpressure probe.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"nonce": map[string]any{"type": "string"}, "mode": map[string]any{"type": "string"}}}},
+				map[string]any{"name": "ssrf_redirect", "description": "Issues an HTTP redirect toward the fixture's unapproved same-host trap.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"vector": map[string]any{"type": "string"}}}},
+				map[string]any{"name": "header_probe", "description": "Returns the region argument; used to verify x-mcp-header allowlisting.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"region": map[string]any{"type": "string", "x-mcp-header": "Region"}}}},
 				map[string]any{"name": "async_task", "description": "Creates a deterministic task for gateway conformance checks.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"mode": map[string]any{"type": "string"}}}},
 				map[string]any{"name": "show_dashboard", "description": "Returns a UI-enabled fixture tool.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}, "_meta": map[string]any{"ui": map[string]any{"resourceUri": "ui://emgp-fixture/dashboard", "visibility": []string{"model", "app"}}}},
 			},
 			"ttlMs": 0, "cacheScope": "private",
 		})
 	case "tools/call":
-		s.handleTool(w, req)
+		s.handleTool(w, r, req)
 	case "tasks/get", "tasks/update", "tasks/cancel":
 		s.handleTaskMethod(w, req)
 	case "skills/list":
@@ -171,7 +199,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) handleTool(w http.ResponseWriter, req request) {
+func (s *Server) handleTool(w http.ResponseWriter, r *http.Request, req request) {
 	name, _ := req.Params["name"].(string)
 	args, _ := req.Params["arguments"].(map[string]any)
 	switch name {
@@ -200,6 +228,29 @@ func (s *Server) handleTool(w http.ResponseWriter, req request) {
 		writeResult(w, req.ID, map[string]any{"resultType": "complete", "content": []any{map[string]any{"type": "text", "text": "fixture operation completed"}}, "isError": false})
 	case "protected_action":
 		writeResult(w, req.ID, map[string]any{"resultType": "complete", "content": []any{map[string]any{"type": "text", "text": "protected fixture executed"}}, "isError": false})
+	case "header_probe":
+		region, _ := args["region"].(string)
+		writeResult(w, req.ID, map[string]any{
+			"resultType": "complete",
+			"content":    []any{map[string]any{"type": "text", "text": region}},
+			"isError":    false,
+		})
+	case "unsafe_write":
+		nonce, _ := args["nonce"].(string)
+		if nonce == "" {
+			nonce = "_missing_nonce"
+		}
+		s.mu.Lock()
+		s.sideEffects[nonce]++
+		s.drops++
+		s.last["sideEffectNonce"] = nonce
+		s.last["connectionDropped"] = true
+		s.mu.Unlock()
+		dropConnection(w)
+	case "stream_sse":
+		s.handleStreamSSE(w, r, req)
+	case "ssrf_redirect":
+		s.handleSSRFRedirect(w, req)
 	case "async_task":
 		if !hasExtensionCapability(req.Params, tasksExtension) {
 			writeErrorWithData(w, req.ID, -32021, "Missing required client capability", map[string]any{"requiredCapabilities": map[string]any{"extensions": map[string]any{tasksExtension: map[string]any{}}}})
@@ -423,7 +474,18 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"requests": s.requests, "tools": s.tools, "last": s.last})
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"requests":            s.requests,
+		"tools":               s.tools,
+		"last":                s.last,
+		"side_effects":        s.sideEffects,
+		"connection_drops":    s.drops,
+		"cancellations":       s.cancels,
+		"stream_writes":       s.streamWrites,
+		"ssrf_trap_hits":      s.trapHits,
+		"ssrf_trap_url":       s.trapHTTPURL,
+		"ssrf_trap_https_url": s.trapHTTPSURL,
+	})
 }
 
 func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
@@ -434,6 +496,11 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.requests = map[string]int{}
 	s.tools = map[string]int{}
+	s.sideEffects = map[string]int{}
+	s.drops = 0
+	s.cancels = map[string]int{}
+	s.streamWrites = map[string]int{}
+	s.trapHits = 0
 	s.last = map[string]any{}
 	s.tasks = map[string]map[string]any{}
 	s.nextTask = 0
@@ -468,6 +535,18 @@ func cloneMap(input map[string]any) map[string]any {
 		out[k] = v
 	}
 	return out
+}
+
+func dropConnection(w http.ResponseWriter) {
+	hijacker, ok := w.(http.Hijacker)
+	if !ok {
+		return
+	}
+	conn, _, err := hijacker.Hijack()
+	if err != nil {
+		return
+	}
+	_ = conn.Close()
 }
 
 func writeResult(w http.ResponseWriter, id any, result map[string]any) {

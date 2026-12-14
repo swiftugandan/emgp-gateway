@@ -182,6 +182,120 @@ func TestTokenEndpointRejectsUnconfiguredOrAmbiguousResource(t *testing.T) {
 	}
 }
 
+func TestRevokeAndIntrospectAccessToken(t *testing.T) {
+	s := newTestAuthority(t, Config{})
+	handler := s.Handler()
+
+	mint := httptest.NewRequest(http.MethodPost, "/__admin/access-token", strings.NewReader(`{"subject":"user:emgp-alice","scope":"mcp:read"}`))
+	mint.Header.Set("Content-Type", "application/json")
+	mint.RemoteAddr = "127.0.0.1:12345"
+	mintRec := httptest.NewRecorder()
+	handler.ServeHTTP(mintRec, mint)
+	if mintRec.Code != http.StatusOK {
+		t.Fatalf("mint status = %d, body=%s", mintRec.Code, mintRec.Body.String())
+	}
+	var minted map[string]any
+	if err := json.Unmarshal(mintRec.Body.Bytes(), &minted); err != nil {
+		t.Fatal(err)
+	}
+	token, _ := minted["access_token"].(string)
+	if token == "" {
+		t.Fatal("mint omitted access_token")
+	}
+
+	introspect := func() map[string]any {
+		t.Helper()
+		form := url.Values{}
+		form.Set("token", token)
+		req := httptest.NewRequest(http.MethodPost, "/as/introspect", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetBasicAuth("test-as-client", "test-as-secret")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("introspect status = %d, body=%s", rec.Code, rec.Body.String())
+		}
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+
+	if got := introspect(); got["active"] != true {
+		t.Fatalf("issued token active = %v, want true", got["active"])
+	}
+
+	revokeForm := url.Values{}
+	revokeForm.Set("token", token)
+	revoke := httptest.NewRequest(http.MethodPost, "/as/revoke", strings.NewReader(revokeForm.Encode()))
+	revoke.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	revoke.SetBasicAuth("test-as-client", "test-as-secret")
+	revokeRec := httptest.NewRecorder()
+	handler.ServeHTTP(revokeRec, revoke)
+	if revokeRec.Code != http.StatusOK {
+		t.Fatalf("revoke status = %d, body=%s", revokeRec.Code, revokeRec.Body.String())
+	}
+	if revokeRec.Body.Len() != 0 {
+		t.Fatalf("RFC 7009 revocation response must be empty; got %q", revokeRec.Body.String())
+	}
+	if got := introspect(); got["active"] != false {
+		t.Fatalf("revoked token active = %v, want false", got["active"])
+	}
+
+	unknownForm := url.Values{}
+	unknownForm.Set("token", "not-a-token")
+	unknown := httptest.NewRequest(http.MethodPost, "/as/revoke", strings.NewReader(unknownForm.Encode()))
+	unknown.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	unknown.SetBasicAuth("test-as-client", "test-as-secret")
+	unknownRec := httptest.NewRecorder()
+	handler.ServeHTTP(unknownRec, unknown)
+	if unknownRec.Code != http.StatusOK {
+		t.Fatalf("revoking an unknown token must still return HTTP 200; got %d", unknownRec.Code)
+	}
+
+	state := httptest.NewRequest(http.MethodGet, "/__admin/state", nil)
+	state.RemoteAddr = "127.0.0.1:12345"
+	stateRec := httptest.NewRecorder()
+	handler.ServeHTTP(stateRec, state)
+	if strings.Contains(stateRec.Body.String(), token) {
+		t.Fatal("admin state must not include the raw access token")
+	}
+}
+
+func TestRevokeRejectsMissingClientAuthentication(t *testing.T) {
+	s := newTestAuthority(t, Config{})
+	form := url.Values{}
+	form.Set("token", "anything")
+	req := httptest.NewRequest(http.MethodPost, "/as/revoke", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestAuthorizationServerMetadataAdvertisesRevocationAndIntrospection(t *testing.T) {
+	s := newTestAuthority(t, Config{})
+	req := httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server/as", nil)
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["revocation_endpoint"] != "http://127.0.0.1:8092/as/revoke" {
+		t.Fatalf("revocation_endpoint = %v", body["revocation_endpoint"])
+	}
+	if body["introspection_endpoint"] != "http://127.0.0.1:8092/as/introspect" {
+		t.Fatalf("introspection_endpoint = %v", body["introspection_endpoint"])
+	}
+}
+
 func TestValidIDTokenAudience(t *testing.T) {
 	cases := []struct {
 		name      string

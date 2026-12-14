@@ -2,9 +2,9 @@
 
 ## Current state
 
-The gateway currently consumes suite v0.3.0 from `third_party/emgp-conformance/` as a pinned, read-only snapshot. Its original provenance is a project-owner-supplied ZIP archive dated 6 December 2026. The archive SHA-256 and the deterministic vendor-tree digest are recorded in `conformance/suite.lock.json` and `third_party/emgp-conformance/UPSTREAM.md`.
+The gateway consumes suite v0.3.0 from `third_party/emgp-conformance/` as a pinned, read-only snapshot of public repository `swiftugandan/emgp-conformance` at commit `13042310e77f26e0a40248994ac032de072f86cb`. That commit is not yet an immutable release tag, so the lock pins it by the deterministic vendor-tree digest in `conformance/suite.lock.json` and `third_party/emgp-conformance/UPSTREAM.md` (the same digest algorithm as the provenance workflow). Catalogue automation at this pin is 19 automated, 26 conditional and 6 planned (still 51 IDs).
 
-The intended standalone source repository is `swiftugandan/emgp-conformance`. At the time this workflow was added, that repository had not yet been created. The lock deliberately says `pending-initial-publication`; it does not claim a public upstream exists.
+A later refresh should use `make vendor-suite TAG=vX.Y.Z` once the standalone repository publishes an immutable tag.
 
 ## Repository contract
 
@@ -52,12 +52,14 @@ The release workflow must run `go test -race ./...`, `go vet ./...`, catalogue v
 
 ## Vendor refresh
 
-After the standalone repository has been created and published its first release, update the gateway with:
+When the standalone repository publishes an immutable tag, update the gateway with:
 
 ```sh
 make vendor-suite TAG=v0.4.0
 make verify-suite
 ```
+
+Until a tag exists, pin an exact source commit by replacing `third_party/emgp-conformance/` with that tree (no local edits), recomputing the tree digest with the `UPSTREAM.md` `find | sha256sum` pipeline, and updating `conformance/suite.lock.json` in the same PR.
 
 The vendor command downloads only the tagged GitHub release assets, verifies `SHA256SUMS` and manifest digests, rejects unsafe archive paths/links and oversized entries, checks manifest/README/catalogue agreement, runs the suite's Go tests and vet, then replaces the snapshot and lock only after every check succeeds. It generates the gateway-specific `UPSTREAM.md` locally; that file is excluded from the source tree digest.
 
