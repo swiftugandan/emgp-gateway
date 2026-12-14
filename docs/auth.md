@@ -29,6 +29,9 @@ See [config.md](config.md) for the schema. The fields that matter here:
 | `auth.require_typ` | `at+jwt` |
 | `auth.clock_skew` | Applied to `exp`, `nbf`, `iat` |
 | `auth.jwks_min_refresh` | Unknown `kid`: one refresh after this interval, then reject. Other keys are never tried |
+| `auth.revocation.introspection_url` | RFC 7662 endpoint. Empty disables introspection |
+| `auth.revocation.bound` | Maximum time after RFC 7009 revoke until this gateway denies. Positive results are cached for at most this duration |
+| `auth.revocation.client_id` / `client_secret_env` / `client_secret_file` | `client_secret_basic` for introspection. Required when the URL is set |
 | `servers[].resource` | Audience and RFC 9728 `resource` |
 | `servers[].scopes_supported` | Advertised in metadata |
 | `servers[].policy` | `default_scopes` plus overrides by tool, prompt, resource-URI prefix, method |
@@ -48,6 +51,7 @@ Compact JWS only, max 8 KiB. Stdlib crypto only.
 - `aud` (string or array) contains `servers[].resource`.
 - `exp`, `nbf`, `iat` with `clock_skew`. `sub` required.
 - `scope` is space-delimited. `principal_type` is `user` or `client`. `authn_method` is copied when present (`enterprise-managed-authorization` for EMA-derived tokens).
+- When `auth.revocation.introspection_url` is set, the gateway POSTs the compact token to that RFC 7662 endpoint after the JWT checks. `active: false`, a missing `active` field, or any introspection error is `invalid_token`. Positive results are cached for at most `auth.revocation.bound`. Errors are not cached.
 
 ## Challenges
 
@@ -95,7 +99,7 @@ Keycloak 26.2+ documents a per-client option **Use "at+jwt" as access token head
 | `reason` | Typical cause | What to change |
 |---|---|---|
 | `missing_token` | No `Authorization: Bearer` | Send a header; query/cookie tokens are ignored. See [errors.md#missing_token](errors.md#missing_token) |
-| `invalid_token` | Wrong `typ`, untrusted `iss`, wrong `aud`, expired, unknown `kid`, bad signature | Mint an `at+jwt` from the trusted AS for `servers[].resource`. Raw ID-JAG is not an access token. See [errors.md#invalid_token](errors.md#invalid_token) |
+| `invalid_token` | Wrong `typ`, untrusted `iss`, wrong `aud`, expired, unknown `kid`, bad signature, revoked, or introspection failed | Mint an `at+jwt` from the trusted AS for `servers[].resource`. Raw ID-JAG is not an access token. A revoke at the AS is denied within `auth.revocation.bound`. See [errors.md#invalid_token](errors.md#invalid_token) |
 | `insufficient_scope` | Token `scope` lacks `policy` requirement | Request `mcp:read` (or the override). See [errors.md#insufficient_scope](errors.md#insufficient_scope) |
 | `policy_unavailable` | `servers[].policy.file` missing, unreadable or invalid JSON | Restore the policy file. See [errors.md#policy_unavailable](errors.md#policy_unavailable) |
 

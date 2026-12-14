@@ -39,11 +39,12 @@ def local_imports(d):
     return out
 
 # Feature packages must not import each other, except jwt -> jwks
-# (the authenticator looks up keys by kid; it never tries a second key).
+# and jwt -> introspection (RFC 7662 after JWT validation).
 features = [
     mod + "/internal/protocol",
     mod + "/internal/identity/jwt",
     mod + "/internal/identity/jwks",
+    mod + "/internal/identity/introspection",
     mod + "/internal/identity/resourcemeta",
     mod + "/internal/authz",
     mod + "/internal/upstreamcred",
@@ -54,7 +55,10 @@ features = [
 ]
 feat_set = set(features)
 allowed_feature_imports = {
-    mod + "/internal/identity/jwt": {mod + "/internal/identity/jwks"},
+    mod + "/internal/identity/jwt": {
+        mod + "/internal/identity/jwks",
+        mod + "/internal/identity/introspection",
+    },
 }
 failed = False
 for p in features:

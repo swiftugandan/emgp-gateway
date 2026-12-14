@@ -275,7 +275,21 @@ type MetadataHandler interface {
 
 `Key` is `base64url(SHA-256(iss \x00 sub \x00 tenant))`.
 
-`jwt.NewAuthenticator(cfg config.Auth) identity.Authenticator` is a pass-through until workstream B replaces it.
+`jwt.NewAuthenticator(cfg config.Auth) identity.Authenticator` validates compact `at+jwt` against configured issuers and JWKS. When `auth.revocation.introspection_url` is set it then POSTs the token to that RFC 7662 endpoint; `active: false` and introspection errors are `invalid_token` (fail closed). Positive results are cached for at most `auth.revocation.bound`.
+
+`config.Revocation` is:
+
+```go
+type Revocation struct {
+	IntrospectionURL string   // RFC 7662 endpoint; empty disables
+	Bound            Duration // max cache of an active result
+	ClientID         string
+	ClientSecretEnv  string
+	ClientSecretFile string
+}
+```
+
+`ClientID` and the secret references were added for AUTHZ-06 (`client_secret_basic`). That is a contract change on the existing struct.
 
 `resourcemeta.NewHandler(routes []config.Route, auth config.Auth) identity.MetadataHandler` is a 404 until workstream B replaces it. `PathFor` is `"/.well-known/oauth-protected-resource" + route.Path`.
 
