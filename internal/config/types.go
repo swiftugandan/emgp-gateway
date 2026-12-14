@@ -55,10 +55,14 @@ type AuthorizationServer struct {
 	JWKSURI string `json:"jwks_uri"`
 }
 
-// Revocation is reserved (AUTHZ-06). Unused in M1.
+// Revocation configures RFC 7662 introspection used with JWT validation.
+// An empty IntrospectionURL disables introspection.
 type Revocation struct {
 	IntrospectionURL string   `json:"introspection_url"`
 	Bound            Duration `json:"bound"`
+	ClientID         string   `json:"client_id"`
+	ClientSecretEnv  string   `json:"client_secret_env"`
+	ClientSecretFile string   `json:"client_secret_file"`
 }
 
 // Route is one servers[] entry. Path is the public mount; Resource is the

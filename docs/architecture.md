@@ -12,7 +12,7 @@ cmd → app → server / pipeline → feature packages → mcp / gwerr / config
 
 - `cmd` is the CLI. It loads config and starts `app` and `server`.
 - `internal/app/wire.go` is the only place that constructs workstream objects. Workstreams replace stub bodies in their own packages and do not edit `wire.go`.
-- Feature packages (`protocol`, `identity/jwt`, `authz`, `upstreamcred`, `ext/tasks`, `ext/events`, `ext/skills`) must not import each other.
+- Feature packages (`protocol`, `identity/jwt`, `authz`, `upstreamcred`, `ext/tasks`, `ext/events`, `ext/skills`) must not import each other. `identity/jwt` may import `identity/jwks` and `identity/introspection`.
 - Core packages import only the Go standard library and this module. `contrib/` holds optional third-party adapters.
 - Stages never call the upstream MCP server. Only `proxy.Forwarder` does.
 
@@ -41,6 +41,7 @@ flowchart LR
     TS[(Task ownership store)]
     KR[(Cursor key ring)]
     JW[JWKS cache]
+    IN[RFC 7662 introspection]
     AD[Admin listener (loopback)<br/>/admin/v1/* · /metrics]
   end
   AS[MCP authorization server<br/>RFC 8414 + JWKS]
@@ -48,6 +49,7 @@ flowchart LR
   C1 --> L --> S0 --> S1 --> S2 --> S3 --> S4 --> S5 --> F --> UP
   UP --> F --> H --> L
   S1 -. keys .-> JW -. fetch .-> AS
+  S1 -. introspect .-> IN -. RFC 7662 .-> AS
   S5 <--> TS
   S5 <--> KR
   H --> TS

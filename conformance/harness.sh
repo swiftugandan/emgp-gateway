@@ -157,7 +157,8 @@ cfg = {
     "allow_missing_protocol_header_legacy": False,
     "maximum_request_bytes": 1048576,
     "expect_cross_principal_task_denied": True,
-    "expect_cross_principal_event_denied": True
+    "expect_cross_principal_event_denied": True,
+    "revocation_bound": "2s"
   },
   "run": {
     "include": json.loads(os.environ.get("INCLUDE_JSON", "[]")),
