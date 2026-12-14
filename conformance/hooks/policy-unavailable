@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# AUTHZ-03: make policy evaluation fail by replacing the live policy JSON with
+# invalid bytes. The authorizer re-reads this file on every decision, so the
+# next request is denied before upstream.
+set -euo pipefail
+path="${EMGP_POLICY_FILE:?EMGP_POLICY_FILE must point at the live policy JSON}"
+saved="${path}.authz03-saved"
+if [[ ! -e "$saved" && -e "$path" ]]; then
+  mv "$path" "$saved"
+fi
+printf '{' >"$path"

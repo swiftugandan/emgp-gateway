@@ -77,7 +77,9 @@ Workstreams add validation only in `internal/config/validate_<area>.go`. Changin
 
 RFC 9728 metadata is served at `GET /.well-known/oauth-protected-resource{servers[].path}` with `authorization_servers` from the trusted issuers, `scopes_supported` from the route, and `bearer_methods_supported: ["header"]`.
 
-Missing bearer → 401 `missing_token` with `WWW-Authenticate: Bearer resource_metadata="…"`. Failed JWT validation → 401 `invalid_token`. Lacking scope → 403 `insufficient_scope` (workstream B authorizer).
+Missing bearer → 401 `missing_token` with `WWW-Authenticate: Bearer resource_metadata="…"`. Failed JWT validation → 401 `invalid_token`. Lacking scope → 403 `insufficient_scope` (workstream B authorizer). When `servers[].policy.file` is set and that file cannot be read or parsed, the authorizer answers 503 `policy_unavailable` and does not contact upstream.
+
+`servers[].policy.file` is an optional absolute path to a JSON policy document with the same shape as the inline `policy` object (`default_scopes`, `tools`, `prompts`, `resources`, `methods`). When it is set, the authorizer re-reads that file on every decision and uses it instead of the inline fields. A missing, unreadable, oversized (over 1 MiB) or invalid document is fail-closed: the request is denied before upstream. Validate uses the same 1 MiB cap. An empty `file` keeps the previous in-config policy and has no unavailability path. The file is checked at `validate` / startup; after start, unavailability is visible on the next request without a reload.
 
 Upstream credential types: `none`, `static`, `oauth_client_credentials`. CI uses `static` with runtime `EMGP_UPSTREAM_TOKEN` so AUTHN-01 can prove the inbound bearer is not forwarded. `static` and `oauth_client_credentials` are implemented in #24.
 

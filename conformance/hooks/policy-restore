@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# AUTHZ-03: restore the live policy JSON after policy-unavailable.
+set -euo pipefail
+path="${EMGP_POLICY_FILE:?EMGP_POLICY_FILE must point at the live policy JSON}"
+saved="${path}.authz03-saved"
+if [[ -e "$saved" ]]; then
+  mv -f "$saved" "$path"
+  exit 0
+fi
+if [[ ! -e "$path" ]]; then
+  echo "policy-restore: missing $path and $saved" >&2
+  exit 1
+fi

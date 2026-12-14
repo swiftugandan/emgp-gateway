@@ -49,6 +49,16 @@ func TestInsufficientScopeChallenge(t *testing.T) {
 	}
 }
 
+func TestPolicyUnavailable(t *testing.T) {
+	e := gwerr.PolicyUnavailable(nil)
+	if e.HTTPStatus != 503 || e.RPCCode != gwerr.RPCInternal || e.Reason != gwerr.ReasonPolicyUnavailable || !e.Retryable {
+		t.Fatalf("%+v", e)
+	}
+	if e.Cause != nil {
+		t.Fatal(e.Cause)
+	}
+}
+
 func TestChallengeQuotesSpecialCharacters(t *testing.T) {
 	e := gwerr.InvalidToken(`say "hi"\n`, `http://example.com/a"b`)
 	if !strings.Contains(e.WWWAuthenticate, `error_description="say \"hi\"\\n"`) {

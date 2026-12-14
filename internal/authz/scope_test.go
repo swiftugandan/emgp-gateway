@@ -2,6 +2,7 @@ package authz_test
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 
@@ -158,5 +159,112 @@ func TestModeNoneAllowsAnonymous(t *testing.T) {
 	a := authz.NewScopeAuthorizer(config.Config{Auth: config.Auth{Mode: "none"}})
 	if err := a.Authorize(context.Background(), nil, authz.Operation{Method: "tools/call", Name: "protected_action"}, route()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPolicyFileFailClosed(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/policy.json"
+	if err := os.WriteFile(path, []byte(`{"default_scopes":["mcp:read"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rt := route()
+	rt.Policy.File = path
+	a := authz.NewScopeAuthorizer(config.Config{})
+	op := authz.Operation{Method: "tools/call", Name: "echo"}
+	if err := a.Authorize(context.Background(), alice("mcp:read"), op, rt); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(path, []byte(`{`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := a.Authorize(context.Background(), alice("mcp:read"), op, rt)
+	ge, _ := gwerr.As(err)
+	if ge == nil || ge.Reason != gwerr.ReasonPolicyUnavailable || ge.HTTPStatus != 503 || !ge.Retryable {
+		t.Fatalf("%+v", ge)
+	}
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	err = a.Authorize(context.Background(), alice("mcp:read"), op, rt)
+	ge, _ = gwerr.As(err)
+	if ge == nil || ge.Reason != gwerr.ReasonPolicyUnavailable {
+		t.Fatalf("missing file: %+v", ge)
+	}
+
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	err = a.Authorize(context.Background(), alice("mcp:read"), op, rt)
+	ge, _ = gwerr.As(err)
+	if ge == nil || ge.Reason != gwerr.ReasonPolicyUnavailable {
+		t.Fatalf("directory: %+v", ge)
+	}
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"default_scopes":["mcp:read"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Authorize(context.Background(), alice("mcp:read"), op, rt); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPolicyFileDoesNotUseStaleInline(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/policy.json"
+	if err := os.WriteFile(path, []byte(`{"default_scopes":["mcp:admin"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rt := route()
+	rt.Policy.File = path
+	a := authz.NewScopeAuthorizer(config.Config{})
+	op := authz.Operation{Method: "tools/call", Name: "echo"}
+	err := a.Authorize(context.Background(), alice("mcp:read"), op, rt)
+	ge, _ := gwerr.As(err)
+	if ge == nil || ge.Reason != gwerr.ReasonInsufficientScope {
+		t.Fatalf("file scopes must win over inline: %+v", ge)
+	}
+}
+
+func TestLoadPolicyFileRejectsEmptyAndTooLarge(t *testing.T) {
+	if _, err := authz.LoadPolicyFile(""); err == nil {
+		t.Fatal("empty path")
+	}
+	src := authz.FilePolicySource{Path: t.TempDir() + "/missing.json"}
+	if _, err := src.Load(context.Background()); err == nil {
+		t.Fatal("missing")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := src.Load(ctx); err == nil {
+		t.Fatal("cancelled")
+	}
+
+	huge := t.TempDir() + "/huge.json"
+	f, err := os.Create(huge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(int64(config.PolicyFileMaxBytes) + 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authz.LoadPolicyFile(huge); err == nil {
+		t.Fatal("too large")
+	}
+
+	trail := t.TempDir() + "/trail.json"
+	if err := os.WriteFile(trail, []byte(`{"default_scopes":["mcp:read"]}{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authz.LoadPolicyFile(trail); err == nil {
+		t.Fatal("trailing JSON")
 	}
 }

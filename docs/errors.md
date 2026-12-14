@@ -100,6 +100,10 @@ HTTP 401, JSON-RPC `-32001`. The bearer token failed JWT validation (malformed, 
 
 HTTP 403, JSON-RPC `-32003`. The principal is authenticated but lacks a required scope. `WWW-Authenticate` includes `error="insufficient_scope"` and `scope`. `error.data.required_scopes` lists the scopes. Nothing is sent upstream.
 
+## policy_unavailable
+
+HTTP 503, JSON-RPC `-32603`. The live policy source (`servers[].policy.file`) could not be loaded or evaluated. The gateway denies the request and does not contact upstream. Retryable. Restore the policy file, then retry.
+
 <!-- owner: C -->
 
 ## task_not_owned

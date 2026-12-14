@@ -29,7 +29,7 @@ func NewScopeAuthorizer(cfg config.Config) Authorizer {
 	return scopeAuthorizer{mode: cfg.Auth.Mode, byID: byID}
 }
 
-func (a scopeAuthorizer) Authorize(_ context.Context, p *identity.Principal, op Operation, route *config.Route) error {
+func (a scopeAuthorizer) Authorize(ctx context.Context, p *identity.Principal, op Operation, route *config.Route) error {
 	if strings.EqualFold(a.mode, "none") {
 		return nil
 	}
@@ -44,11 +44,24 @@ func (a scopeAuthorizer) Authorize(_ context.Context, p *identity.Principal, op 
 	if rt == nil {
 		return gwerr.InsufficientScope(nil, meta)
 	}
-	required := requiredScopes(rt.Policy, op)
+	pol, err := livePolicy(ctx, rt)
+	if err != nil {
+		return gwerr.PolicyUnavailable(err)
+	}
+	required := requiredScopes(pol, op)
 	if !p.HasScopes(required...) {
 		return gwerr.InsufficientScope(required, meta)
 	}
 	return nil
+}
+
+// livePolicy returns the policy used for this decision. When Policy.File is
+// set, the file is re-read every time; a stale in-memory copy is never used.
+func livePolicy(ctx context.Context, rt *config.Route) (config.Policy, error) {
+	if rt.Policy.File == "" {
+		return rt.Policy, nil
+	}
+	return (FilePolicySource{Path: rt.Policy.File}).Load(ctx)
 }
 
 func requiredScopes(pol config.Policy, op Operation) []string {
