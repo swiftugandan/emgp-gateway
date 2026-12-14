@@ -22,6 +22,13 @@ export EMGP_AUTH_IDP_CLIENT_SECRET="${EMGP_AUTH_IDP_CLIENT_SECRET:-$(openssl ran
 export EMGP_UPSTREAM_TOKEN="${EMGP_UPSTREAM_TOKEN:-$(openssl rand -hex 16)}"
 export EMGP_CURSOR_KEYS="${EMGP_CURSOR_KEYS:-k1:$(openssl rand -base64 32)}"
 
+HOOKS="$ROOT/conformance/hooks"
+export EMGP_AUDIT_PATH="$ARTIFACTS/audit.jsonl"
+export EMGP_ADMIN_URL="http://$ADMIN_ADDR"
+export EMGP_HOOK_AUDIT_FAIL="$HOOKS/audit-fail"
+export EMGP_HOOK_AUDIT_RESTORE="$HOOKS/audit-restore"
+export EMGP_HOOK_CONFIG_RELOAD_INVALID="$HOOKS/config-reload-invalid"
+
 B="$ROOT/bin/emgp-conformance"
 G="$ROOT/bin/emgp-gateway"
 
@@ -69,6 +76,7 @@ wait_http "http://$AUTHORITY_ADDR/.well-known/oauth-authorization-server/as"
 
 GW_CFG="$ROOT/conformance/gateway.ci.json"
 GW_RUNTIME="$ARTIFACTS/gateway.runtime.json"
+export EMGP_GATEWAY_CONFIG="$GW_RUNTIME"
 rm -f "$ARTIFACTS/audit.jsonl"
 python3 - "$GW_CFG" "$GW_RUNTIME" "$ARTIFACTS/audit.jsonl" <<'PY'
 import json, sys
@@ -157,6 +165,12 @@ cfg = {
     "report_path": os.environ["ARTIFACTS"] + "/emgp-report.json",
     "junit_path": os.environ["ARTIFACTS"] + "/emgp-junit.xml",
     "max_body_bytes": 4194304
+  },
+  "hooks": {
+    "audit_on_failure": "fail_closed",
+    "audit_fail_command_env": "EMGP_HOOK_AUDIT_FAIL",
+    "audit_restore_command_env": "EMGP_HOOK_AUDIT_RESTORE",
+    "config_reload_invalid_command_env": "EMGP_HOOK_CONFIG_RELOAD_INVALID"
   },
   "auth": {
     "enabled": True,

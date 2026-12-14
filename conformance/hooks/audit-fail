@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# OBS-03: make the next audit write fail by replacing the JSONL path with a
+# directory. Move the existing log aside so later gate --audit still sees it.
+# The file sink reopens the path on each Write, so this is visible.
+set -euo pipefail
+path="${EMGP_AUDIT_PATH:?EMGP_AUDIT_PATH must point at the gateway audit JSONL}"
+saved="${path}.obs03-saved"
+if [[ -d "$path" ]]; then
+  exit 0
+fi
+if [[ -e "$path" ]]; then
+  mv "$path" "$saved"
+fi
+mkdir "$path"
