@@ -32,6 +32,7 @@ See [config.md](config.md) for the schema. The fields that matter here:
 | `servers[].resource` | Audience and RFC 9728 `resource` |
 | `servers[].scopes_supported` | Advertised in metadata |
 | `servers[].policy` | `default_scopes` plus overrides by tool, prompt, resource-URI prefix, method |
+| `servers[].policy.file` | Optional absolute JSON policy document re-read on every authorize. Missing or invalid file is 503 `policy_unavailable` before upstream |
 | `servers[].upstream.credential` | `none`, `static`, or `oauth_client_credentials` |
 
 CI uses `static` with runtime-random `EMGP_UPSTREAM_TOKEN` so AUTHN-01 can prove the inbound bearer is not forwarded.
@@ -55,6 +56,7 @@ Compact JWS only, max 8 KiB. Stdlib crypto only.
 | No Bearer | 401 | `-32001` `missing_token` | `Bearer resource_metadata="<url>"` |
 | Bad token | 401 | `-32001` `invalid_token` | `error="invalid_token"`, `error_description`, `resource_metadata` |
 | Missing scope | 403 | `-32003` `insufficient_scope` | `error="insufficient_scope"`, `scope`, `resource_metadata` |
+| Policy source unavailable | 503 | `-32603` `policy_unavailable` | (none) |
 
 Denials are audited with `reason` and `upstream_called=false`. Tokens, `Authorization` headers, bodies, arguments and cursors are not logged.
 
@@ -95,5 +97,6 @@ Keycloak 26.2+ documents a per-client option **Use "at+jwt" as access token head
 | `missing_token` | No `Authorization: Bearer` | Send a header; query/cookie tokens are ignored. See [errors.md#missing_token](errors.md#missing_token) |
 | `invalid_token` | Wrong `typ`, untrusted `iss`, wrong `aud`, expired, unknown `kid`, bad signature | Mint an `at+jwt` from the trusted AS for `servers[].resource`. Raw ID-JAG is not an access token. See [errors.md#invalid_token](errors.md#invalid_token) |
 | `insufficient_scope` | Token `scope` lacks `policy` requirement | Request `mcp:read` (or the override). See [errors.md#insufficient_scope](errors.md#insufficient_scope) |
+| `policy_unavailable` | `servers[].policy.file` missing, unreadable or invalid JSON | Restore the policy file. See [errors.md#policy_unavailable](errors.md#policy_unavailable) |
 
 `emgp-gateway validate -c FILE` prints config problems with JSON paths. Inline `"value": "…"` secrets fail validation.

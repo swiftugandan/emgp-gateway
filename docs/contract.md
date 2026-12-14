@@ -66,7 +66,7 @@ Reason files:
 
 - `reasons_core.go` (F0): `request_too_large`, `parse_error`, `invalid_request`, `internal_error`, `upstream_unavailable`, `upstream_timeout`, `upstream_response_too_large`
 - `reasons_protocol.go` (A): `header_missing`, `header_mismatch`, `unsupported_protocol_version`, `batch_not_supported`
-- `reasons_identity.go` (B): `missing_token`, `invalid_token`, `insufficient_scope`
+- `reasons_identity.go` (B): `missing_token`, `invalid_token`, `insufficient_scope`, `policy_unavailable`
 - `reasons_extensions.go` (C): `task_not_owned`, `cursor_not_owned`, `invalid_cursor`, `unsafe_resource_uri`
 - `reasons_audit.go` (D): `audit_unavailable`
 
@@ -136,6 +136,8 @@ type Route struct {
 ```
 
 `Route.Resource` is the canonical URI. It is not the listen address. Replica 2 may listen on `:8081` while `aud` stays `http://127.0.0.1:8080/mcp`.
+
+`Policy.File`, when set, is an absolute path to a JSON policy document re-read on every authorize. A missing or invalid file is `policy_unavailable` and is denied before upstream.
 
 `Credential.Value` is rejected by validation. Secrets are only `*_env` and `*_file`.
 

@@ -18,6 +18,7 @@ func TestCoreConstructors(t *testing.T) {
 		gwerr.MissingToken("http://127.0.0.1:8080/.well-known/oauth-protected-resource/mcp"),
 		gwerr.InvalidToken("token is expired", "http://127.0.0.1:8080/.well-known/oauth-protected-resource/mcp"),
 		gwerr.InsufficientScope([]string{"mcp:read"}, "http://127.0.0.1:8080/.well-known/oauth-protected-resource/mcp"),
+		gwerr.PolicyUnavailable(errors.New("no policy")),
 	}
 	for _, e := range cases {
 		if e.Reason == "" || e.Error() == "" || e.DocsURL() == "" {

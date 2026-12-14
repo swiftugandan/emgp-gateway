@@ -95,6 +95,10 @@ type Credential struct {
 }
 
 type Policy struct {
+	// File is an absolute path to a JSON policy document re-read on every
+	// authorize. When set, that file is the live source of truth; a missing,
+	// unreadable or invalid document denies the request before upstream.
+	File          string              `json:"file"`
 	DefaultScopes []string            `json:"default_scopes"`
 	Tools         map[string]OpPolicy `json:"tools"`
 	Prompts       map[string]OpPolicy `json:"prompts"`
