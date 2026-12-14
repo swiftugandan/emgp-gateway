@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -23,12 +24,20 @@ func validatePolicies(errs *FieldErrors, servers []Route) {
 			})
 			continue
 		}
-		data, err := os.ReadFile(file)
+		data, err := readPolicyFile(file)
 		if err != nil {
 			*errs = append(*errs, FieldError{
 				Path:    p,
 				Message: "cannot read policy file",
 				Hint:    "Create the JSON file before starting the gateway.",
+			})
+			continue
+		}
+		if len(data) > PolicyFileMaxBytes {
+			*errs = append(*errs, FieldError{
+				Path:    p,
+				Message: "policy file exceeds 1 MiB",
+				Hint:    "Keep servers[].policy.file at or under 1 MiB.",
 			})
 			continue
 		}
@@ -40,6 +49,22 @@ func validatePolicies(errs *FieldErrors, servers []Route) {
 			})
 		}
 	}
+}
+
+func readPolicyFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if st.IsDir() {
+		return nil, errors.New("policy file is a directory")
+	}
+	return io.ReadAll(io.LimitReader(f, PolicyFileMaxBytes+1))
 }
 
 func decodePolicyJSON(data []byte) error {

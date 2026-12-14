@@ -94,6 +94,10 @@ type Credential struct {
 	Value string `json:"value,omitempty"`
 }
 
+// PolicyFileMaxBytes is the cap for servers[].policy.file at validate and on
+// every authorize. A larger file is unavailable (fail closed).
+const PolicyFileMaxBytes = 1 << 20
+
 type Policy struct {
 	// File is an absolute path to a JSON policy document re-read on every
 	// authorize. When set, that file is the live source of truth; a missing,

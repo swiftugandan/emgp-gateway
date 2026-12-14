@@ -12,8 +12,6 @@ import (
 	"github.com/swiftugandan/emgp-gateway/internal/identity"
 )
 
-const maxPolicyBytes = 1 << 20
-
 type Operation struct {
 	RouteID string
 	Method  string
@@ -64,12 +62,12 @@ func LoadPolicyFile(path string) (config.Policy, error) {
 	if st.IsDir() {
 		return config.Policy{}, fmt.Errorf("policy file %q is a directory", path)
 	}
-	data, err := io.ReadAll(io.LimitReader(f, maxPolicyBytes+1))
+	data, err := io.ReadAll(io.LimitReader(f, config.PolicyFileMaxBytes+1))
 	if err != nil {
 		return config.Policy{}, err
 	}
-	if len(data) > maxPolicyBytes {
-		return config.Policy{}, fmt.Errorf("policy file %q exceeds %d bytes", path, maxPolicyBytes)
+	if len(data) > config.PolicyFileMaxBytes {
+		return config.Policy{}, fmt.Errorf("policy file %q exceeds %d bytes", path, config.PolicyFileMaxBytes)
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()

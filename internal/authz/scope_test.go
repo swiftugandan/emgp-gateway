@@ -250,7 +250,7 @@ func TestLoadPolicyFileRejectsEmptyAndTooLarge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.Truncate(1<<20 + 2); err != nil {
+	if err := f.Truncate(int64(config.PolicyFileMaxBytes) + 2); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Close(); err != nil {

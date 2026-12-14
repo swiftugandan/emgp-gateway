@@ -40,4 +40,19 @@ func TestPolicyFileMustBeAbsoluteAndReadable(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "not valid policy JSON") {
 		t.Fatalf("invalid: %v", err)
 	}
+
+	huge, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := huge.Truncate(config.PolicyFileMaxBytes + 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := huge.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, err = config.Parse([]byte(raw))
+	if err == nil || !strings.Contains(err.Error(), "exceeds 1 MiB") {
+		t.Fatalf("too large: %v", err)
+	}
 }

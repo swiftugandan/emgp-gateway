@@ -61,10 +61,7 @@ func livePolicy(ctx context.Context, rt *config.Route) (config.Policy, error) {
 	if rt.Policy.File == "" {
 		return rt.Policy, nil
 	}
-	if err := ctx.Err(); err != nil {
-		return config.Policy{}, err
-	}
-	return LoadPolicyFile(rt.Policy.File)
+	return (FilePolicySource{Path: rt.Policy.File}).Load(ctx)
 }
 
 func requiredScopes(pol config.Policy, op Operation) []string {
