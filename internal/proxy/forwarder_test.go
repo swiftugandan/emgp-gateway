@@ -70,6 +70,38 @@ func TestInboundAuthorizationNeverReachesUpstream(t *testing.T) {
 	}
 }
 
+func TestEventStreamNotBufferedWhenHookAsks(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher, _ := w.(http.Flusher)
+		_, _ = io.WriteString(w, ": heartbeat\n\n")
+		if flusher != nil {
+			flusher.Flush()
+		}
+		_, _ = io.WriteString(w, "data: two\n\n")
+	}))
+	defer up.Close()
+	route := &config.Route{Upstream: config.Upstream{URL: up.URL}}
+	fwd, err := proxy.NewForwarder(route, proxy.NewNone(), proxy.ForwarderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := mcp.ParseRequest([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stream_sse"}}`))
+	ex := &pipeline.Exchange{Req: req, HTTP: httptest.NewRequest(http.MethodPost, "/", nil)}
+	resp, err := fwd.Forward(context.Background(), ex, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Stream == nil {
+		t.Fatal("event-stream must stream even when buffer=true")
+	}
+	defer resp.Stream.Close()
+	b, _ := io.ReadAll(resp.Stream)
+	if !strings.Contains(string(b), "heartbeat") || !strings.Contains(string(b), "data: two") {
+		t.Fatalf("stream %q", b)
+	}
+}
+
 func TestStreamPassthrough(t *testing.T) {
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
