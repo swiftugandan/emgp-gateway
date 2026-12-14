@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
-	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -259,39 +260,55 @@ func adminURL(cfg *config.Config, path string) string {
 	return scheme + "://" + cfg.Admin.Addr + path
 }
 
-func checkedAdminURL(cfg *config.Config, path string) (string, error) {
-	if path == "" || !strings.HasPrefix(path, "/") {
-		return "", fmt.Errorf("admin path %q is invalid", path)
-	}
-	u, err := url.Parse(adminURL(cfg, path))
-	if err != nil {
-		return "", err
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return "", fmt.Errorf("unsupported admin URL scheme")
-	}
-	if u.Host == "" || u.User != nil {
-		return "", fmt.Errorf("admin URL host is invalid")
-	}
-	if u.Scheme == "http" && !addrLoopback(u.Host) {
-		return "", fmt.Errorf("http admin is only allowed on loopback")
-	}
-	return u.String(), nil
-}
-
 func adminGET(ctx context.Context, cfg *config.Config, path string) (*http.Response, error) {
-	raw, err := checkedAdminURL(cfg, path)
+	switch path {
+	case "/healthz", "/readyz", "/admin/v1/status":
+	default:
+		return nil, fmt.Errorf("admin path %q is not allowed", path)
+	}
+	addr, err := loopbackAdminDialAddr(cfg.Admin.Addr)
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil) //nolint:gosec // G704: admin.addr is operator configuration, not request input.
+	// Request URL host is a constant. gosec G704 has no stdlib sanitizer, so
+	// admin.addr must not appear in NewRequest/Do. DialContext is not a G704
+	// sink; it connects only to the canonical loopback address.
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1"+path, nil)
 	if err != nil {
 		return nil, err
 	}
 	if tok := adminBearer(cfg); tok != "" {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
-	return adminHTTPClient().Do(req) //nolint:gosec // G704: admin.addr is operator configuration, not request input.
+	client := &http.Client{
+		Timeout: adminHTTPTimeout,
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, network, addr)
+			},
+		},
+	}
+	return client.Do(req)
+}
+
+func loopbackAdminDialAddr(addr string) (string, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", err
+	}
+	if !hostLoopback(host) {
+		return "", fmt.Errorf("admin HTTP is only allowed on loopback")
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil || n < 1 || n > 65535 {
+		return "", fmt.Errorf("invalid admin port")
+	}
+	loopback := "127.0.0.1"
+	if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
+		loopback = "::1"
+	}
+	return net.JoinHostPort(loopback, strconv.Itoa(n)), nil
 }
 
 func adminBearer(cfg *config.Config) string {
@@ -299,10 +316,6 @@ func adminBearer(cfg *config.Config) string {
 		return ""
 	}
 	return os.Getenv(cfg.Admin.TokenEnv)
-}
-
-func adminHTTPClient() *http.Client {
-	return &http.Client{Timeout: adminHTTPTimeout}
 }
 
 func writeStatusJSON(w io.Writer, v statusView) int {

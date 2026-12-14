@@ -163,6 +163,13 @@ func checkUpstreams(rep *checkReport, cfg *config.Config) {
 }
 
 func checkAdminHTTP(rep *checkReport, cfg *config.Config) {
+	if !addrLoopback(cfg.Admin.Addr) {
+		rep.skip("admin.healthz", "HTTP probe is loopback-only",
+			"Bind admin.addr to 127.0.0.1 to probe /healthz.")
+		rep.skip("admin.readyz", "HTTP probe is loopback-only",
+			"Bind admin.addr to 127.0.0.1 to probe /readyz.")
+		return
+	}
 	if err := tcpDial(cfg.Admin.Addr, tcpCheckTimeout); err != nil {
 		rep.skip("admin.healthz", "admin listener is not reachable",
 			"Run emgp-gateway serve -c FILE, then re-run doctor.")
