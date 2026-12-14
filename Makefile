@@ -3,7 +3,7 @@ BIN       ?= bin
 COVER_OUT ?= artifacts/coverage.out
 COVER_MIN ?= 85
 
-.PHONY: all build test lint fuzz-smoke conformance dev docs release-snapshot verify-suite secrets-scan cover
+.PHONY: all build test lint fuzz-smoke conformance dev docs release-snapshot verify-suite vendor-suite secrets-scan cover
 
 all: build test
 
@@ -43,6 +43,13 @@ release-snapshot:
 
 verify-suite:
 	bash scripts/verify-suite.sh
+	python3 scripts/suite_vendor.py verify
+	python3 -m unittest discover -s scripts -p 'test_suite_vendor.py' -v
+
+# Refresh only in a dedicated vendor-update branch/PR. TAG must be an immutable release tag.
+vendor-suite:
+	@test -n "$(TAG)" || { echo "usage: make vendor-suite TAG=vX.Y.Z" >&2; exit 2; }
+	python3 scripts/suite_vendor.py vendor --tag "$(TAG)"
 
 secrets-scan:
 	bash scripts/secrets-scan.sh
