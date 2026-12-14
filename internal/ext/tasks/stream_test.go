@@ -2,6 +2,7 @@ package tasks_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -151,7 +152,7 @@ func TestToolsCallSSEStreamsAndCancels(t *testing.T) {
 
 	buf := make([]byte, 512)
 	n, err := resp.Body.Read(buf)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		t.Fatal(err)
 	}
 	elapsed := time.Since(startedAt)
@@ -230,7 +231,7 @@ func TestTaskCapableSSEStillStreamsAndRecords(t *testing.T) {
 	defer resp.Body.Close()
 	buf := make([]byte, 64)
 	n, err := resp.Body.Read(buf)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		t.Fatal(err)
 	}
 	if time.Since(started) > 400*time.Millisecond {

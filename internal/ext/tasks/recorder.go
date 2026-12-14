@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"sync"
 	"time"
@@ -133,7 +134,7 @@ func (s *recordingStream) Read(p []byte) (int, error) {
 	if n > 0 {
 		s.observe(p[:n])
 	}
-	if err == io.EOF {
+	if errors.Is(err, io.EOF) {
 		s.observe(nil)
 	}
 	return n, err
