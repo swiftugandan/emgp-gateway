@@ -1,8 +1,11 @@
 package proxy
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
+
+	"github.com/swiftugandan/emgp-gateway/internal/mcp"
 )
 
 var hopByHop = map[string]bool{
@@ -24,6 +27,8 @@ var stripInbound = map[string]bool{
 	"Content-Length":      true,
 }
 
+// protectedNames are regenerated from the parsed request (CORE-11 / G-16).
+// Client-supplied values must not be copied through.
 var protectedNames = map[string]bool{
 	"Authorization":        true,
 	"Cookie":               true,
@@ -33,12 +38,32 @@ var protectedNames = map[string]bool{
 	"Mcp-Name":             true,
 	"Mcp-Protocol-Version": true,
 	"MCP-Protocol-Version": true,
+	"Mcp-Session-Id":       true,
+}
+
+// forwardAllow is the default-deny inbound header allowlist. Mcp-Param-*
+// values are rebuilt from tools/call arguments, not copied from the client.
+var forwardAllow = map[string]bool{
+	"Accept":        true,
+	"Content-Type":  true,
+	"Last-Event-Id": true,
+	"Traceparent":   true,
 }
 
 func canonical(k string) string { return http.CanonicalHeaderKey(k) }
 
 func isHopByHop(k string) bool {
 	return hopByHop[canonical(k)]
+}
+
+func skipForward(ck string, listed map[string]bool) bool {
+	if stripInbound[ck] || hopByHop[ck] || listed[ck] || protectedNames[ck] {
+		return true
+	}
+	if strings.HasPrefix(ck, "Mcp-Param-") {
+		return true
+	}
+	return !forwardAllow[ck]
 }
 
 func stripRequestHeaders(out *http.Request) {
@@ -49,7 +74,7 @@ func stripRequestHeaders(out *http.Request) {
 	}
 	for k := range out.Header {
 		ck := canonical(k)
-		if stripInbound[ck] || hopByHop[ck] {
+		if stripInbound[ck] || hopByHop[ck] || protectedNames[ck] {
 			out.Header.Del(k)
 		}
 	}
@@ -64,7 +89,7 @@ func copyForwardHeaders(src, dst http.Header) {
 	}
 	for k, vs := range src {
 		ck := canonical(k)
-		if stripInbound[ck] || hopByHop[ck] || listed[ck] {
+		if skipForward(ck, listed) {
 			continue
 		}
 		for _, v := range vs {
@@ -99,5 +124,30 @@ func setTransportHeaders(dst http.Header, method, name, protocol string, hasMeth
 	}
 	if hasName {
 		dst.Set("Mcp-Name", name)
+	}
+}
+
+// applyParamHeaders sets Mcp-Param-{Name} from tools/call string arguments.
+// MCP Streamable HTTP builds that header from the x-mcp-header annotation;
+// CanonicalHeaderKey of the argument name matches the fixture (region → Region).
+// A client value that disagrees with the body must not win (CORE-11).
+func applyParamHeaders(dst http.Header, req *mcp.Request) {
+	if req == nil || req.Method != "tools/call" || req.Params == nil {
+		return
+	}
+	raw, ok := req.Params["arguments"]
+	if !ok {
+		return
+	}
+	var args map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &args); err != nil {
+		return
+	}
+	for name, val := range args {
+		var s string
+		if json.Unmarshal(val, &s) != nil {
+			continue
+		}
+		dst.Set("Mcp-Param-"+http.CanonicalHeaderKey(name), s)
 	}
 }

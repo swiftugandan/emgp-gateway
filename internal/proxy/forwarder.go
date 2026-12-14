@@ -91,6 +91,7 @@ func (f *httpForwarder) Forward(ctx context.Context, ex *pipeline.Exchange, buff
 		copyForwardHeaders(ex.HTTP.Header, req.Header)
 	}
 	stripRequestHeaders(req)
+	applyParamHeaders(req.Header, ex.Req)
 	telemetry.InjectHTTP(ctx, req.Header)
 	setTransportHeaders(req.Header, ex.Transport.Method, ex.Transport.Name, ex.Transport.ProtocolVersion,
 		ex.Transport.HasMethod, ex.Transport.HasName, ex.Transport.HasProtocolVersion)
