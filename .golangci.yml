@@ -1,53 +1,69 @@
+version: "2"
 run:
   timeout: 5m
-  tests: true
   modules-download-mode: readonly
-
+  tests: true
 linters:
-  disable-all: true
+  default: none
   enable:
-    - govet
-    - staticcheck
-    - errcheck
-    - gosec
-    - revive
-    - errorlint
     - bodyclose
-    - noctx
     - contextcheck
-    - misspell
     - depguard
-
-linters-settings:
-  depguard:
+    - errcheck
+    - errorlint
+    - gosec
+    - govet
+    - misspell
+    - noctx
+    - revive
+    - staticcheck
+  settings:
+    depguard:
+      rules:
+        core:
+          list-mode: strict
+          files:
+            - $all
+          allow:
+            - $gostd
+            - github.com/swiftugandan/emgp-gateway
+    gosec:
+      excludes:
+        - G104
+    revive:
+      rules:
+        - name: exported
+          disabled: true
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
     rules:
-      core:
-        list-mode: strict
-        files:
-          - "$all"
-        allow:
-          - $gostd
-          - github.com/swiftugandan/emgp-gateway
-  gosec:
-    excludes:
-      - G104
-  revive:
-    rules:
-      - name: exported
-        disabled: true
-
+      - linters:
+          - noctx
+        path: _test\.go
+      - linters:
+          - gosec
+        path: _test\.go
+        text: 'G101:'
+      - linters:
+          - gosec
+        path: _test\.go
+        text: 'G306:'
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
-  exclude-rules:
-    - path: _test\.go
-      linters:
-        - noctx
-    - path: _test\.go
-      text: "G101:"
-      linters:
-        - gosec
-    - path: _test\.go
-      text: "G306:"
-      linters:
-        - gosec
+formatters:
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

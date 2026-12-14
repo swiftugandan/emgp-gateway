@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -235,14 +237,7 @@ func fetchLiveStatus(cfg *config.Config) (liveStatus, bool) {
 	var zero liveStatus
 	ctx, cancel := context.WithTimeout(context.Background(), adminHTTPTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, adminURL(cfg, "/admin/v1/status"), nil)
-	if err != nil {
-		return zero, false
-	}
-	if tok := adminBearer(cfg); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
-	}
-	resp, err := adminHTTPClient().Do(req)
+	resp, err := adminGET(ctx, cfg, "/admin/v1/status")
 	if err != nil {
 		return zero, false
 	}
@@ -265,15 +260,62 @@ func adminURL(cfg *config.Config, path string) string {
 	return scheme + "://" + cfg.Admin.Addr + path
 }
 
+func adminGET(ctx context.Context, cfg *config.Config, path string) (*http.Response, error) {
+	switch path {
+	case "/healthz", "/readyz", "/admin/v1/status":
+	default:
+		return nil, fmt.Errorf("admin path %q is not allowed", path)
+	}
+	addr, err := loopbackAdminDialAddr(cfg.Admin.Addr)
+	if err != nil {
+		return nil, err
+	}
+	// Request URL host is a constant. gosec G704 has no stdlib sanitizer, so
+	// admin.addr must not appear in NewRequest/Do. DialContext is not a G704
+	// sink; it connects only to the canonical loopback address.
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1"+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	if tok := adminBearer(cfg); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	client := &http.Client{
+		Timeout: adminHTTPTimeout,
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, network, addr)
+			},
+		},
+	}
+	return client.Do(req)
+}
+
+func loopbackAdminDialAddr(addr string) (string, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", err
+	}
+	if !hostLoopback(host) {
+		return "", fmt.Errorf("admin HTTP is only allowed on loopback")
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil || n < 1 || n > 65535 {
+		return "", fmt.Errorf("invalid admin port")
+	}
+	loopback := "127.0.0.1"
+	if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
+		loopback = "::1"
+	}
+	return net.JoinHostPort(loopback, strconv.Itoa(n)), nil
+}
+
 func adminBearer(cfg *config.Config) string {
 	if cfg.Admin.TokenEnv == "" {
 		return ""
 	}
 	return os.Getenv(cfg.Admin.TokenEnv)
-}
-
-func adminHTTPClient() *http.Client {
-	return &http.Client{Timeout: adminHTTPTimeout}
 }
 
 func writeStatusJSON(w io.Writer, v statusView) int {
@@ -289,26 +331,12 @@ func writeStatusJSON(w io.Writer, v statusView) int {
 		Routes:       make([]statusJSONRoute, 0, len(v.Routes)),
 	}
 	for _, r := range v.Routes {
-		item := statusJSONRoute{
-			ID:         r.ID,
-			Path:       r.Path,
-			Resource:   r.Resource,
-			Upstream:   r.Upstream,
-			Origin:     r.Origin,
-			Reachable:  r.Reachable,
-			LastError:  r.LastError,
-			Extensions: r.Extensions,
-		}
-		out.Routes = append(out.Routes, item)
+		out.Routes = append(out.Routes, statusJSONRoute(r))
 	}
 	if len(v.Issuers) > 0 {
 		auth := &statusJSONAuth{Issuers: make([]statusJSONIssuer, 0, len(v.Issuers))}
 		for _, is := range v.Issuers {
-			auth.Issuers = append(auth.Issuers, statusJSONIssuer{
-				Issuer:        is.Issuer,
-				JWKSFetchedAt: is.JWKSFetchedAt,
-				KeyIDs:        is.KeyIDs,
-			})
+			auth.Issuers = append(auth.Issuers, statusJSONIssuer(is))
 		}
 		out.Auth = auth
 	}

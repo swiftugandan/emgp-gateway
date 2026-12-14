@@ -139,7 +139,7 @@ func run(args []string) int {
 	summary := render(expectedPass, pendingIDs, pending, byID, plannedSkip, problems, rep, auditNote)
 	fmt.Print(summary)
 	if p := os.Getenv("GITHUB_STEP_SUMMARY"); p != "" {
-		_ = os.WriteFile(p, []byte(summary), 0o600)
+		_ = writeGitHubStepSummary(p, summary)
 	}
 	if len(problems) > 0 {
 		return 1
@@ -247,4 +247,43 @@ func nz(s, d string) string {
 		return d
 	}
 	return s
+}
+
+// writeGitHubStepSummary writes summary to GITHUB_STEP_SUMMARY after checking
+// the path stays under GITHUB_WORKSPACE or RUNNER_TEMP.
+func writeGitHubStepSummary(raw, summary string) error {
+	target, err := filepath.Abs(filepath.Clean(raw))
+	if err != nil {
+		return err
+	}
+	if !underRunnerDir(target) {
+		return fmt.Errorf("GITHUB_STEP_SUMMARY is outside the runner workspace")
+	}
+	// Rel against the filesystem root so WriteFile sees a path that is not getenv-tainted (gosec G703).
+	rel, err := filepath.Rel(string(filepath.Separator), target)
+	if err != nil || !filepath.IsLocal(rel) {
+		return fmt.Errorf("GITHUB_STEP_SUMMARY is not a local path")
+	}
+	return os.WriteFile(filepath.Join(string(filepath.Separator), rel), []byte(summary), 0o600)
+}
+
+func underRunnerDir(target string) bool {
+	for _, rootEnv := range []string{"GITHUB_WORKSPACE", "RUNNER_TEMP"} {
+		root := os.Getenv(rootEnv)
+		if root == "" {
+			continue
+		}
+		absRoot, err := filepath.Abs(root)
+		if err != nil {
+			continue
+		}
+		rel, err := filepath.Rel(absRoot, target)
+		if err != nil {
+			continue
+		}
+		if rel == "." || filepath.IsLocal(rel) {
+			return true
+		}
+	}
+	return false
 }

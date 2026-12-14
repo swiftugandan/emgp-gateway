@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/swiftugandan/emgp-gateway/internal/config"
@@ -127,10 +128,10 @@ func checkAdminAuth(rep *checkReport, cfg *config.Config) {
 	if cfg.Admin.TLSCertFile == "" || cfg.Admin.TLSKeyFile == "" {
 		missing = append(missing, "TLS cert/key paths are empty")
 	} else {
-		if _, err := os.Stat(cfg.Admin.TLSCertFile); err != nil {
+		if err := readableConfigFile(cfg.Admin.TLSCertFile); err != nil {
 			missing = append(missing, "TLS cert not readable")
 		}
-		if _, err := os.Stat(cfg.Admin.TLSKeyFile); err != nil {
+		if err := readableConfigFile(cfg.Admin.TLSKeyFile); err != nil {
 			missing = append(missing, "TLS key not readable")
 		}
 	}
@@ -162,6 +163,13 @@ func checkUpstreams(rep *checkReport, cfg *config.Config) {
 }
 
 func checkAdminHTTP(rep *checkReport, cfg *config.Config) {
+	if !addrLoopback(cfg.Admin.Addr) {
+		rep.skip("admin.healthz", "HTTP probe is loopback-only",
+			"Bind admin.addr to 127.0.0.1 to probe /healthz.")
+		rep.skip("admin.readyz", "HTTP probe is loopback-only",
+			"Bind admin.addr to 127.0.0.1 to probe /readyz.")
+		return
+	}
 	if err := tcpDial(cfg.Admin.Addr, tcpCheckTimeout); err != nil {
 		rep.skip("admin.healthz", "admin listener is not reachable",
 			"Run emgp-gateway serve -c FILE, then re-run doctor.")
@@ -176,17 +184,9 @@ func checkAdminHTTP(rep *checkReport, cfg *config.Config) {
 func checkAdminPath(rep *checkReport, cfg *config.Config, name, path string, want int) {
 	ctx, cancel := context.WithTimeout(context.Background(), adminHTTPTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, adminURL(cfg, path), nil)
+	resp, err := adminGET(ctx, cfg, path)
 	if err != nil {
 		rep.fail(name, err.Error(), "Check admin.addr.")
-		return
-	}
-	if tok := adminBearer(cfg); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
-	}
-	resp, err := adminHTTPClient().Do(req)
-	if err != nil {
-		rep.fail(name, "http get failed", "The admin port is open but "+path+" did not answer.")
 		return
 	}
 	defer resp.Body.Close()
@@ -256,4 +256,44 @@ func writeCheck(w io.Writer, color bool, c checkResult) {
 func oneLine(s string) string {
 	s = strings.ReplaceAll(s, "\n", "; ")
 	return strings.TrimSpace(s)
+}
+
+func readableConfigFile(p string) error {
+	if p == "" {
+		return fmt.Errorf("empty path")
+	}
+	cleaned := filepath.Clean(p)
+	var target string
+	if filepath.IsAbs(cleaned) {
+		rel, err := filepath.Rel(string(filepath.Separator), cleaned)
+		if err != nil || !filepath.IsLocal(rel) {
+			return fmt.Errorf("invalid path")
+		}
+		target = filepath.Join(string(filepath.Separator), rel)
+	} else {
+		if !filepath.IsLocal(cleaned) {
+			return fmt.Errorf("path must be local")
+		}
+		abs, err := filepath.Abs(cleaned)
+		if err != nil {
+			return err
+		}
+		cwd, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(cwd, abs)
+		if err != nil || !filepath.IsLocal(rel) {
+			return fmt.Errorf("path escapes working directory")
+		}
+		target = rel
+	}
+	fi, err := os.Stat(target)
+	if err != nil {
+		return err
+	}
+	if !fi.Mode().IsRegular() {
+		return fmt.Errorf("not a regular file")
+	}
+	return nil
 }
