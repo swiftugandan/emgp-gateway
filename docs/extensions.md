@@ -10,7 +10,9 @@ Config lives in [config.md](config.md). Reasons live in [errors.md](errors.md). 
 
 Task ids stay byte-for-byte. TASK-01 checks that the upstream `Mcp-Name` equals the id the client saw. Isolation is an ownership store, not wrapping.
 
-The recorder (`tasks.NewRecorder`) applies only to `tools/call`. When a buffered result has `resultType=task`, it stores `(routeID, taskId) → Principal.Key()` with TTL `min(ttlMs, state.tasks.max_ttl)`. A missing or non-positive `ttlMs` uses `max_ttl`.
+The recorder (`tasks.NewRecorder`) applies to `tools/call` only when the client advertised the Tasks extension (`io.modelcontextprotocol/tasks` under `_meta` client capabilities). That is the CreateTaskResult path. Other `tools/call` requests, including CORE-07 `stream_sse`, stay on the streaming path so SSE heartbeats and paced events are not withheld.
+
+When a buffered JSON result has `resultType=task`, it stores `(routeID, taskId) → Principal.Key()` with TTL `min(ttlMs, state.tasks.max_ttl)`. A missing or non-positive `ttlMs` uses `max_ttl`. If the upstream body is already a stream (`text/event-stream`), the recorder wraps it and records the same fields from SSE `data:` JSON without delaying bytes to the client. The forwarder never buffers `text/event-stream`, even when a hook asked to buffer JSON.
 
 The guard (`tasks.NewGuard`, Phase 600) runs for `tasks/get`, `tasks/update` and `tasks/cancel`. It looks up `params.taskId` on the current route. A foreign owner, an unknown id, a missing `taskId` and a missing principal all return the same HTTP 403 / `-32003` `task_not_owned`. There is no existence oracle. The request is not forwarded.
 
@@ -77,7 +79,7 @@ The guard inspects raw and recursively unescaped segments. It does not `path.Cle
 
 Passthrough only. The gateway does not render UI, rewrite `_meta.ui`, change `ui://` URIs, alter `text/html;profile=mcp-app`, or touch CSP metadata. Re-encoding a UI resource is a bug: APP-01 compares MIME type, HTML bytes and `_meta.ui.csp`.
 
-Task and cursor hooks declare `Applies()` narrowly (`tools/call` and `events/poll`). `tools/list` and `resources/read` stay streamed, so App association and HTML bytes survive the pipeline.
+Task and cursor hooks declare `Applies()` narrowly (task-capable `tools/call` and `events/poll`). `tools/list`, `resources/read` and non-task `tools/call` stay streamed, so App association, HTML bytes and SSE survive the pipeline.
 
 ## Streaming
 

@@ -88,7 +88,7 @@ A missing protocol header must produce `-32020`, not `-32022`. Order is: missing
 
 ## Streaming
 
-Responses that no hook inspects are streamed. SSE is flushed as it arrives. Bodies are buffered, with a cap, only when a hook's `Applies` is true.
+Responses that no hook inspects are streamed. SSE is flushed as it arrives and is never fully buffered, even if a hook asked to inspect JSON. JSON bodies are buffered, with a cap, only when a hook's `Applies` is true.
 
 ## Conformance
 
