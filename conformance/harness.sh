@@ -22,6 +22,15 @@ export EMGP_AUTH_IDP_CLIENT_SECRET="${EMGP_AUTH_IDP_CLIENT_SECRET:-$(openssl ran
 export EMGP_UPSTREAM_TOKEN="${EMGP_UPSTREAM_TOKEN:-$(openssl rand -hex 16)}"
 export EMGP_CURSOR_KEYS="${EMGP_CURSOR_KEYS:-k1:$(openssl rand -base64 32)}"
 
+HOOKS="$ROOT/conformance/hooks"
+export EMGP_AUDIT_PATH="$ARTIFACTS/audit.jsonl"
+export EMGP_ADMIN_URL="http://$ADMIN_ADDR"
+export EMGP_HOOK_AUDIT_FAIL="$HOOKS/audit-fail"
+export EMGP_HOOK_AUDIT_RESTORE="$HOOKS/audit-restore"
+export EMGP_HOOK_CONFIG_RELOAD_INVALID="$HOOKS/config-reload-invalid"
+export EMGP_HOOK_POLICY_UNAVAILABLE="$HOOKS/policy-unavailable"
+export EMGP_HOOK_POLICY_RESTORE="$HOOKS/policy-restore"
+
 B="$ROOT/bin/emgp-conformance"
 G="$ROOT/bin/emgp-gateway"
 
@@ -69,19 +78,29 @@ wait_http "http://$AUTHORITY_ADDR/.well-known/oauth-authorization-server/as"
 
 GW_CFG="$ROOT/conformance/gateway.ci.json"
 GW_RUNTIME="$ARTIFACTS/gateway.runtime.json"
-rm -f "$ARTIFACTS/audit.jsonl"
-python3 - "$GW_CFG" "$GW_RUNTIME" "$ARTIFACTS/audit.jsonl" <<'PY'
+export EMGP_GATEWAY_CONFIG="$GW_RUNTIME"
+rm -f "$ARTIFACTS/audit.jsonl" "$ARTIFACTS/policy.json" "$ARTIFACTS/policy.json.authz03-saved"
+python3 - "$GW_CFG" "$GW_RUNTIME" "$ARTIFACTS/audit.jsonl" "$ARTIFACTS/policy.json" <<'PY'
 import json, sys
-src, dst, audit_path = sys.argv[1], sys.argv[2], sys.argv[3]
+src, dst, audit_path, policy_path = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 with open(src) as f:
     cfg = json.load(f)
 audit = cfg.setdefault("audit", {})
 audit["sink"] = "file"
 audit["path"] = audit_path
+servers = cfg.get("servers") or []
+if servers:
+    policy = dict(servers[0].get("policy") or {})
+    policy.pop("file", None)
+    with open(policy_path, "w") as f:
+        json.dump(policy, f, indent=2)
+        f.write("\n")
+    servers[0].setdefault("policy", {})["file"] = policy_path
 with open(dst, "w") as f:
     json.dump(cfg, f, indent=2)
     f.write("\n")
 PY
+export EMGP_POLICY_FILE="$ARTIFACTS/policy.json"
 "$G" serve -c "$GW_RUNTIME" >"$ARTIFACTS/gateway.log" 2>&1 &
 PIDS+=($!)
 
@@ -149,7 +168,8 @@ cfg = {
     "allow_missing_protocol_header_legacy": False,
     "maximum_request_bytes": 1048576,
     "expect_cross_principal_task_denied": True,
-    "expect_cross_principal_event_denied": True
+    "expect_cross_principal_event_denied": True,
+    "revocation_bound": "2s"
   },
   "run": {
     "include": json.loads(os.environ.get("INCLUDE_JSON", "[]")),
@@ -157,6 +177,14 @@ cfg = {
     "report_path": os.environ["ARTIFACTS"] + "/emgp-report.json",
     "junit_path": os.environ["ARTIFACTS"] + "/emgp-junit.xml",
     "max_body_bytes": 4194304
+  },
+  "hooks": {
+    "audit_on_failure": "fail_closed",
+    "audit_fail_command_env": "EMGP_HOOK_AUDIT_FAIL",
+    "audit_restore_command_env": "EMGP_HOOK_AUDIT_RESTORE",
+    "config_reload_invalid_command_env": "EMGP_HOOK_CONFIG_RELOAD_INVALID",
+    "policy_unavailable_command_env": "EMGP_HOOK_POLICY_UNAVAILABLE",
+    "policy_restore_command_env": "EMGP_HOOK_POLICY_RESTORE"
   },
   "auth": {
     "enabled": True,

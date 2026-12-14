@@ -94,11 +94,15 @@ HTTP 401, JSON-RPC `-32001`. No `Authorization: Bearer` header. `WWW-Authenticat
 
 ## invalid_token
 
-HTTP 401, JSON-RPC `-32001`. The bearer token failed JWT validation (malformed, wrong `typ`, untrusted `iss`, wrong `aud`, expired, unknown `kid`, bad signature). `WWW-Authenticate` includes `error="invalid_token"` and `resource_metadata`. Nothing is sent upstream.
+HTTP 401, JSON-RPC `-32001`. The bearer token failed JWT validation (malformed, wrong `typ`, untrusted `iss`, wrong `aud`, expired, unknown `kid`, bad signature) or, when `auth.revocation` is configured, RFC 7662 introspection reported the token inactive or could not be reached (fail closed). `WWW-Authenticate` includes `error="invalid_token"` and `resource_metadata`. Nothing is sent upstream.
 
 ## insufficient_scope
 
 HTTP 403, JSON-RPC `-32003`. The principal is authenticated but lacks a required scope. `WWW-Authenticate` includes `error="insufficient_scope"` and `scope`. `error.data.required_scopes` lists the scopes. Nothing is sent upstream.
+
+## policy_unavailable
+
+HTTP 503, JSON-RPC `-32603`. The live policy source (`servers[].policy.file`) could not be loaded or evaluated. The gateway denies the request and does not contact upstream. Retryable. Restore the policy file, then retry.
 
 <!-- owner: C -->
 

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# OPS-01: submit an invalid candidate configuration for activation, then put
+# the last-known-good file back. The gateway must reject the candidate.
+set -euo pipefail
+cfg="${EMGP_GATEWAY_CONFIG:?EMGP_GATEWAY_CONFIG must point at the live gateway JSON}"
+admin="${EMGP_ADMIN_URL:?EMGP_ADMIN_URL must be the admin base URL}"
+backup="${cfg}.last-known-good"
+cp "$cfg" "$backup"
+cleanup() {
+  mv "$backup" "$cfg"
+}
+trap cleanup EXIT
+printf '{' >"$cfg"
+code="$(curl -sS -o /tmp/emgp-reload-invalid.out -w '%{http_code}' -XPOST "$admin/admin/v1/reload" || true)"
+if [[ "$code" != "400" ]]; then
+  echo "config-reload-invalid: expected HTTP 400 from /admin/v1/reload, got ${code:-none}" >&2
+  cat /tmp/emgp-reload-invalid.out >&2 || true
+  exit 1
+fi

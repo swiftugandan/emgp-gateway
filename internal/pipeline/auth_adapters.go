@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/swiftugandan/emgp-gateway/internal/authz"
+	"github.com/swiftugandan/emgp-gateway/internal/gwerr"
 	"github.com/swiftugandan/emgp-gateway/internal/identity"
 	"github.com/swiftugandan/emgp-gateway/internal/mcp"
 )
@@ -40,7 +41,21 @@ func (s AuthorizeStage) Handle(ctx context.Context, ex *Exchange) error {
 	if s.Authz == nil {
 		return nil
 	}
-	op := authz.Operation{}
+	err := s.Authz.Authorize(ctx, ex.Principal, operationFrom(ex), ex.Route)
+	if err == nil {
+		return nil
+	}
+	if ge, ok := gwerr.As(err); ok {
+		return ge
+	}
+	return gwerr.Internal(err)
+}
+
+func operationFrom(ex *Exchange) authz.Operation {
+	var op authz.Operation
+	if ex == nil {
+		return op
+	}
 	if ex.Route != nil {
 		op.RouteID = ex.Route.ID
 	}
@@ -50,5 +65,5 @@ func (s AuthorizeStage) Handle(ctx context.Context, ex *Exchange) error {
 			op.Name, _ = ex.Req.StringParam(param)
 		}
 	}
-	return s.Authz.Authorize(ctx, ex.Principal, op, ex.Route)
+	return op
 }

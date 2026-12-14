@@ -66,7 +66,7 @@ Reason files:
 
 - `reasons_core.go` (F0): `request_too_large`, `parse_error`, `invalid_request`, `internal_error`, `upstream_unavailable`, `upstream_timeout`, `upstream_response_too_large`
 - `reasons_protocol.go` (A): `header_missing`, `header_mismatch`, `unsupported_protocol_version`, `batch_not_supported`
-- `reasons_identity.go` (B): `missing_token`, `invalid_token`, `insufficient_scope`
+- `reasons_identity.go` (B): `missing_token`, `invalid_token`, `insufficient_scope`, `policy_unavailable`
 - `reasons_extensions.go` (C): `task_not_owned`, `cursor_not_owned`, `invalid_cursor`, `unsafe_resource_uri`
 - `reasons_audit.go` (D): `audit_unavailable`
 
@@ -136,6 +136,8 @@ type Route struct {
 ```
 
 `Route.Resource` is the canonical URI. It is not the listen address. Replica 2 may listen on `:8081` while `aud` stays `http://127.0.0.1:8080/mcp`.
+
+`Policy.File`, when set, is an absolute path to a JSON policy document re-read on every authorize. A missing or invalid file is `policy_unavailable` and is denied before upstream.
 
 `Credential.Value` is rejected by validation. Secrets are only `*_env` and `*_file`.
 
@@ -273,7 +275,21 @@ type MetadataHandler interface {
 
 `Key` is `base64url(SHA-256(iss \x00 sub \x00 tenant))`.
 
-`jwt.NewAuthenticator(cfg config.Auth) identity.Authenticator` is a pass-through until workstream B replaces it.
+`jwt.NewAuthenticator(cfg config.Auth) identity.Authenticator` validates compact `at+jwt` against configured issuers and JWKS. When `auth.revocation.introspection_url` is set it then POSTs the token to that RFC 7662 endpoint; `active: false` and introspection errors are `invalid_token` (fail closed). Positive results are cached for at most `auth.revocation.bound`.
+
+`config.Revocation` is:
+
+```go
+type Revocation struct {
+	IntrospectionURL string   // RFC 7662 endpoint; empty disables
+	Bound            Duration // max cache of an active result
+	ClientID         string
+	ClientSecretEnv  string
+	ClientSecretFile string
+}
+```
+
+`ClientID` and the secret references were added for AUTHZ-06 (`client_secret_basic`). That is a contract change on the existing struct.
 
 `resourcemeta.NewHandler(routes []config.Route, auth config.Auth) identity.MetadataHandler` is a 404 until workstream B replaces it. `PathFor` is `"/.well-known/oauth-protected-resource" + route.Path`.
 

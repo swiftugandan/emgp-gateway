@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# OBS-03: restore the file audit sink after audit-fail.
+set -euo pipefail
+path="${EMGP_AUDIT_PATH:?EMGP_AUDIT_PATH must point at the gateway audit JSONL}"
+saved="${path}.obs03-saved"
+if [[ -d "$path" ]]; then
+  rmdir "$path"
+fi
+if [[ -e "$saved" ]]; then
+  mv "$saved" "$path"
+elif [[ ! -e "$path" ]]; then
+  : >"$path"
+  chmod 600 "$path"
+fi

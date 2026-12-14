@@ -10,6 +10,7 @@ import (
 	"github.com/swiftugandan/emgp-gateway/internal/config"
 	"github.com/swiftugandan/emgp-gateway/internal/gwerr"
 	"github.com/swiftugandan/emgp-gateway/internal/identity"
+	"github.com/swiftugandan/emgp-gateway/internal/identity/introspection"
 	"github.com/swiftugandan/emgp-gateway/internal/identity/jwks"
 )
 
@@ -19,6 +20,13 @@ type authenticator struct {
 	skew    time.Duration
 	issuers []string
 	cache   *jwks.Cache
+	intro   introspection.Checker
+}
+
+type denyAll struct{}
+
+func (denyAll) Active(context.Context, string) (bool, error) {
+	return false, nil
 }
 
 // NewAuthenticator returns a JWT resource-server authenticator.
@@ -51,7 +59,19 @@ func NewAuthenticator(cfg config.Auth) identity.Authenticator {
 		skew:    cfg.ClockSkew.Duration(),
 		issuers: issuers,
 		cache:   cache,
+		intro:   newIntrospection(cfg.Revocation),
 	}
+}
+
+func newIntrospection(cfg config.Revocation) introspection.Checker {
+	if strings.TrimSpace(cfg.IntrospectionURL) == "" {
+		return nil
+	}
+	c, err := introspection.New(cfg)
+	if err != nil || c == nil {
+		return denyAll{}
+	}
+	return c
 }
 
 func (a *authenticator) Authenticate(ctx context.Context, r *http.Request, route *config.Route) (*identity.Principal, error) {
@@ -96,6 +116,12 @@ func (a *authenticator) Authenticate(ctx context.Context, r *http.Request, route
 	})
 	if err != nil {
 		return nil, gwerr.InvalidToken(invalidDescription(err), meta)
+	}
+	if a.intro != nil {
+		active, introErr := a.intro.Active(ctx, token)
+		if introErr != nil || !active {
+			return nil, gwerr.InvalidToken("token is not active", meta)
+		}
 	}
 	return p, nil
 }

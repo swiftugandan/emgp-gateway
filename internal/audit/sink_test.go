@@ -388,6 +388,33 @@ func requestIDs(events []audit.Event) []string {
 	return out
 }
 
+// OBS-03: a fail_closed file sink must observe operator actions that break
+// the path (replace the file with a directory) on the next Write.
+func TestFileSinkReopenObservesPathFailure(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "audit.jsonl")
+	s := mustSink(t, config.Audit{Sink: "file", Path: path, OnFailure: "fail_closed"}, nil)
+	ev := audit.Event{RequestID: "ok", Outcome: audit.OutcomeAllow, HTTPStatus: 200}
+	if err := s.Write(context.Background(), ev); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Write(context.Background(), ev); err == nil {
+		t.Fatal("expected write to fail after path became a directory")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Write(context.Background(), audit.Event{RequestID: "restored", Outcome: audit.OutcomeAllow, HTTPStatus: 200}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 const (
 	maxNameProbe = 300
 	maxRPCProbe  = 200

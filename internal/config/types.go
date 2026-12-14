@@ -55,10 +55,14 @@ type AuthorizationServer struct {
 	JWKSURI string `json:"jwks_uri"`
 }
 
-// Revocation is reserved (AUTHZ-06). Unused in M1.
+// Revocation configures RFC 7662 introspection used with JWT validation.
+// An empty IntrospectionURL disables introspection.
 type Revocation struct {
 	IntrospectionURL string   `json:"introspection_url"`
 	Bound            Duration `json:"bound"`
+	ClientID         string   `json:"client_id"`
+	ClientSecretEnv  string   `json:"client_secret_env"`
+	ClientSecretFile string   `json:"client_secret_file"`
 }
 
 // Route is one servers[] entry. Path is the public mount; Resource is the
@@ -94,7 +98,15 @@ type Credential struct {
 	Value string `json:"value,omitempty"`
 }
 
+// PolicyFileMaxBytes is the cap for servers[].policy.file at validate and on
+// every authorize. A larger file is unavailable (fail closed).
+const PolicyFileMaxBytes = 1 << 20
+
 type Policy struct {
+	// File is an absolute path to a JSON policy document re-read on every
+	// authorize. When set, that file is the live source of truth; a missing,
+	// unreadable or invalid document denies the request before upstream.
+	File          string              `json:"file"`
 	DefaultScopes []string            `json:"default_scopes"`
 	Tools         map[string]OpPolicy `json:"tools"`
 	Prompts       map[string]OpPolicy `json:"prompts"`

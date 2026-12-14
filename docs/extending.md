@@ -57,7 +57,7 @@ type ResponseHook interface {
 }
 ```
 
-`Applies` tells the forwarder whether to buffer. Return false for methods you do not inspect so SSE can stream. Bodies are buffered, with `limits.max_response_bytes` as the cap, only when some hook's `Applies` is true.
+`Applies` tells the forwarder whether to buffer JSON. Return false for methods you do not inspect so those bodies can stream. JSON bodies are buffered, with `limits.max_response_bytes` as the cap, only when some hook's `Applies` is true. `text/event-stream` is never fully buffered: the forwarder always sets `resp.Stream`, and a hook that still applies can wrap that stream.
 
 The discover filter is a complete example. It lives in `internal/protocol`. `Applies` is true only for `server/discover`. `OnResponse` keeps Tasks, Skills, UI and Events (poll) when the route enables them, and strips the rest.
 

@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,17 +47,28 @@ type Config struct {
 	TLSKey          string
 }
 
+type issuedAccessToken struct {
+	clientID string
+	sub      string
+	scope    string
+	aud      string
+	exp      int64
+	jti      string
+}
+
 type Server struct {
-	cfg       Config
-	asKey     *rsa.PrivateKey
-	idpKey    *rsa.PrivateKey
-	asKID     string
-	idpKID    string
-	idpIssuer string
-	mu        sync.Mutex
-	issued    int
-	exchanges int
-	denied    int
+	cfg          Config
+	asKey        *rsa.PrivateKey
+	idpKey       *rsa.PrivateKey
+	asKID        string
+	idpKID       string
+	idpIssuer    string
+	mu           sync.Mutex
+	issued       int
+	exchanges    int
+	denied       int
+	issuedTokens map[string]issuedAccessToken // keyed by SHA-256 of the token; never the raw token
+	revoked      map[string]struct{}
 }
 
 func New(cfg Config) (*Server, error) {
@@ -124,18 +136,7 @@ func (s *Server) Serve(ctx context.Context) error {
 		return err
 	}
 	var err error
-	mux := http.NewServeMux()
-	mux.HandleFunc("/.well-known/oauth-authorization-server/as", s.asDiscovery)
-	mux.HandleFunc("/as/jwks.json", s.asJWKS)
-	mux.HandleFunc("/as/token", s.token)
-	mux.HandleFunc("/.well-known/oauth-authorization-server/idp", s.idpDiscovery)
-	mux.HandleFunc("/idp/jwks.json", s.idpJWKS)
-	mux.HandleFunc("/idp/token", s.idpToken)
-	mux.HandleFunc("/__admin/access-token", s.adminAccessToken)
-	mux.HandleFunc("/__admin/id-token", s.adminIDToken)
-	mux.HandleFunc("/__admin/id-jag", s.adminIDJAG)
-	mux.HandleFunc("/__admin/state", s.adminState)
-	server := &http.Server{Addr: s.cfg.Listen, Handler: securityHeaders(mux), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: s.cfg.Listen, Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -158,6 +159,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/.well-known/oauth-authorization-server/as", s.asDiscovery)
 	mux.HandleFunc("/as/jwks.json", s.asJWKS)
 	mux.HandleFunc("/as/token", s.token)
+	mux.HandleFunc("/as/revoke", s.revoke)
+	mux.HandleFunc("/as/introspect", s.introspect)
 	mux.HandleFunc("/.well-known/oauth-authorization-server/idp", s.idpDiscovery)
 	mux.HandleFunc("/idp/jwks.json", s.idpJWKS)
 	mux.HandleFunc("/idp/token", s.idpToken)
@@ -175,10 +178,14 @@ func (s *Server) asDiscovery(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issuer": s.cfg.Issuer, "jwks_uri": s.cfg.Issuer + "/jwks.json", "token_endpoint": s.cfg.Issuer + "/token",
-		"grant_types_supported":                 []string{"client_credentials", idJagGrantType},
-		"token_endpoint_auth_methods_supported": []string{"client_secret_basic"},
-		"scopes_supported":                      []string{"mcp:read", "mcp:write", "mcp:admin"},
-		"subject_types_supported":               []string{"public"}, "id_token_signing_alg_values_supported": []string{"RS256"},
+		"revocation_endpoint":                           s.cfg.Issuer + "/revoke",
+		"introspection_endpoint":                        s.cfg.Issuer + "/introspect",
+		"grant_types_supported":                         []string{"client_credentials", idJagGrantType},
+		"token_endpoint_auth_methods_supported":         []string{"client_secret_basic"},
+		"revocation_endpoint_auth_methods_supported":    []string{"client_secret_basic"},
+		"introspection_endpoint_auth_methods_supported": []string{"client_secret_basic"},
+		"scopes_supported":                              []string{"mcp:read", "mcp:write", "mcp:admin"},
+		"subject_types_supported":                       []string{"public"}, "id_token_signing_alg_values_supported": []string{"RS256"},
 	})
 }
 func (s *Server) idpDiscovery(w http.ResponseWriter, r *http.Request) {
@@ -300,9 +307,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		oauthError(w, 400, "invalid_request", "invalid form body")
 		return
 	}
-	clientID, secret, ok := r.BasicAuth()
-	if !ok || clientID != s.cfg.ClientID || secret != s.cfg.ClientSecret {
-		oauthError(w, 401, "invalid_client", "client authentication failed")
+	if !s.authenticateASClient(w, r) {
 		return
 	}
 	resources := r.Form["resource"]
@@ -321,7 +326,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		if scope == "" {
 			scope = "mcp:read"
 		}
-		token, err := s.issueAccessToken(map[string]any{"sub": clientID, "client_id": clientID, "scope": scope, "aud": resource, "principal_type": "client"}, time.Hour)
+		token, err := s.issueAccessToken(map[string]any{"sub": s.cfg.ClientID, "client_id": s.cfg.ClientID, "scope": scope, "aud": resource, "principal_type": "client"}, time.Hour)
 		if err != nil {
 			oauthError(w, 500, "server_error", "could not issue token")
 			return
@@ -332,7 +337,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		if assertion == "" {
 			assertion = r.Form.Get("client_assertion")
 		}
-		claims, err := s.verifyIDJAG(assertion, clientID, resource)
+		claims, err := s.verifyIDJAG(assertion, s.cfg.ClientID, resource)
 		if err != nil {
 			s.mu.Lock()
 			s.denied++
@@ -344,7 +349,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		if scope == "" {
 			scope = r.Form.Get("scope")
 		}
-		accessClaims := map[string]any{"sub": claims["sub"], "client_id": clientID, "scope": scope, "aud": resource, "principal_type": "user", "authn_method": "enterprise-managed-authorization"}
+		accessClaims := map[string]any{"sub": claims["sub"], "client_id": s.cfg.ClientID, "scope": scope, "aud": resource, "principal_type": "user", "authn_method": "enterprise-managed-authorization"}
 		if act, ok := claims["act"]; ok {
 			accessClaims["act"] = act
 		}
@@ -601,8 +606,119 @@ func (s *Server) issueAccessTokenWithOptions(claims map[string]any, ttl time.Dur
 			parts[2] = string(first) + parts[2][1:]
 			token = strings.Join(parts, ".")
 		}
+	} else {
+		s.rememberAccessToken(token)
 	}
 	return token, nil
+}
+
+func (s *Server) authenticateASClient(w http.ResponseWriter, r *http.Request) bool {
+	clientID, secret, ok := r.BasicAuth()
+	if !ok || clientID != s.cfg.ClientID || secret != s.cfg.ClientSecret {
+		oauthError(w, http.StatusUnauthorized, "invalid_client", "client authentication failed")
+		return false
+	}
+	return true
+}
+
+func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		oauthError(w, http.StatusBadRequest, "invalid_request", "invalid form body")
+		return
+	}
+	if !s.authenticateASClient(w, r) {
+		return
+	}
+	token := r.Form.Get("token")
+	if token == "" {
+		oauthError(w, http.StatusBadRequest, "invalid_request", "token is required")
+		return
+	}
+	hash := tokenHash(token)
+	s.mu.Lock()
+	if s.revoked == nil {
+		s.revoked = map[string]struct{}{}
+	}
+	s.revoked[hash] = struct{}{}
+	s.mu.Unlock()
+	w.WriteHeader(http.StatusOK)
+}
+
+func (s *Server) introspect(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		oauthError(w, http.StatusBadRequest, "invalid_request", "invalid form body")
+		return
+	}
+	if !s.authenticateASClient(w, r) {
+		return
+	}
+	token := r.Form.Get("token")
+	hash := tokenHash(token)
+	s.mu.Lock()
+	_, revoked := s.revoked[hash]
+	rec, issued := s.issuedTokens[hash]
+	s.mu.Unlock()
+	if token == "" || !issued || revoked {
+		writeJSON(w, http.StatusOK, map[string]any{"active": false})
+		return
+	}
+	if rec.exp > 0 && time.Now().Unix() >= rec.exp {
+		writeJSON(w, http.StatusOK, map[string]any{"active": false})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"active": true, "token_type": "Bearer", "iss": s.cfg.Issuer,
+		"aud": rec.aud, "sub": rec.sub, "client_id": rec.clientID, "scope": rec.scope, "exp": rec.exp, "jti": rec.jti,
+	})
+}
+
+func (s *Server) rememberAccessToken(token string) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return
+	}
+	var claims map[string]any
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return
+	}
+	exp, _ := numericDate(claims["exp"])
+	rec := issuedAccessToken{
+		clientID: stringClaim(claims["client_id"]),
+		sub:      stringClaim(claims["sub"]),
+		scope:    stringClaim(claims["scope"]),
+		aud:      stringClaim(claims["aud"]),
+		exp:      exp,
+		jti:      stringClaim(claims["jti"]),
+	}
+	hash := tokenHash(token)
+	s.mu.Lock()
+	if s.issuedTokens == nil {
+		s.issuedTokens = map[string]issuedAccessToken{}
+	}
+	s.issuedTokens[hash] = rec
+	s.mu.Unlock()
+}
+
+func tokenHash(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func stringClaim(value any) string {
+	s, _ := value.(string)
+	return s
 }
 
 func (s *Server) adminState(w http.ResponseWriter, r *http.Request) {
@@ -611,7 +727,7 @@ func (s *Server) adminState(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	writeJSON(w, 200, map[string]any{"access_tokens_issued": s.issued, "id_jag_exchanges": s.exchanges, "id_jag_rejections": s.denied, "issuer": s.cfg.Issuer, "idp_issuer": s.idpIssuer, "audience": s.cfg.Audience})
+	writeJSON(w, 200, map[string]any{"access_tokens_issued": s.issued, "access_tokens_revoked": len(s.revoked), "id_jag_exchanges": s.exchanges, "id_jag_rejections": s.denied, "issuer": s.cfg.Issuer, "idp_issuer": s.idpIssuer, "audience": s.cfg.Audience})
 }
 func (s *Server) adminAllowed(w http.ResponseWriter, r *http.Request) bool {
 	if s.cfg.AdminToken != "" {

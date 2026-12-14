@@ -1,8 +1,13 @@
-# F0 Foundation. 13 tests.
+# F0 Foundation.
 CORE-02
 CORE-04
 CORE-06
+CORE-07
 CORE-08
+ROUTE-01
+ROUTE-02
+OPS-01
+OBS-03
 TASK-01
 SKILL-01
 APP-01

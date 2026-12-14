@@ -17,6 +17,7 @@ type Config struct {
 	Fixture        Fixture      `json:"fixture"`
 	Auth           Auth         `json:"auth"`
 	Expectations   Expectations `json:"expectations"`
+	Hooks          Hooks        `json:"hooks"`
 	Run            Run          `json:"run"`
 }
 
@@ -51,6 +52,19 @@ type Fixture struct {
 	ControlURL string `json:"control_url"`
 }
 
+// Hooks names environment variables whose values are absolute paths of
+// harness-provided executables. The runner invokes each path with no
+// arguments. Missing or empty variables cause the dependent test to SKIP,
+// never PASS.
+type Hooks struct {
+	AuditFailCommandEnv           string `json:"audit_fail_command_env"`
+	AuditRestoreCommandEnv        string `json:"audit_restore_command_env"`
+	ConfigReloadInvalidCommandEnv string `json:"config_reload_invalid_command_env"`
+	PolicyUnavailableCommandEnv   string `json:"policy_unavailable_command_env"`
+	PolicyRestoreCommandEnv       string `json:"policy_restore_command_env"`
+	AuditOnFailure                string `json:"audit_on_failure"`
+}
+
 type Expectations struct {
 	ServerInfoName                     string   `json:"server_info_name"`
 	RequireServerInfo                  bool     `json:"require_server_info"`
@@ -61,6 +75,7 @@ type Expectations struct {
 	ExpectCrossPrincipalEventDenied    bool     `json:"expect_cross_principal_event_denied"`
 	AllowMissingProtocolHeaderLegacy   bool     `json:"allow_missing_protocol_header_legacy"`
 	MaximumRequestBytes                int64    `json:"maximum_request_bytes"`
+	RevocationBound                    string   `json:"revocation_bound"`
 }
 
 type Run struct {
@@ -128,6 +143,23 @@ func (c *Config) Validate() error {
 	}
 	if c.Expectations.MaximumRequestBytes < 0 {
 		return errors.New("expectations.maximum_request_bytes cannot be negative")
+	}
+	if bound := strings.TrimSpace(c.Expectations.RevocationBound); bound != "" {
+		d, err := time.ParseDuration(bound)
+		if err != nil {
+			return fmt.Errorf("expectations.revocation_bound: %w", err)
+		}
+		if d < 0 {
+			return errors.New("expectations.revocation_bound cannot be negative")
+		}
+		if d > 30*time.Second {
+			return errors.New("expectations.revocation_bound exceeds the runner's 30s safety ceiling")
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Hooks.AuditOnFailure)) {
+	case "", "fail_open", "fail_closed":
+	default:
+		return errors.New("hooks.audit_on_failure must be fail_open, fail_closed, or empty")
 	}
 	if c.Auth.Enabled {
 		for name, value := range map[string]string{"auth.authority_url": c.Auth.AuthorityURL, "auth.issuer": c.Auth.Issuer, "auth.audience": c.Auth.Audience, "auth.client_id": c.Auth.ClientID, "auth.client_secret_env": c.Auth.ClientSecretEnv} {

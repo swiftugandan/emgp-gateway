@@ -45,6 +45,7 @@ func (c *Config) Validate() error {
 	for i := range c.Servers {
 		validateRoute(&errs, i, &c.Servers[i], ids, paths)
 	}
+	validatePolicies(&errs, c.Servers)
 	validateState(&errs, c)
 	switch c.Audit.Sink {
 	case "stdout", "file":

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/swiftugandan/emgp-gateway/internal/config"
@@ -91,6 +92,7 @@ func (f *httpForwarder) Forward(ctx context.Context, ex *pipeline.Exchange, buff
 		copyForwardHeaders(ex.HTTP.Header, req.Header)
 	}
 	stripRequestHeaders(req)
+	applyParamHeaders(req.Header, ex.Req)
 	telemetry.InjectHTTP(ctx, req.Header)
 	setTransportHeaders(req.Header, ex.Transport.Method, ex.Transport.Name, ex.Transport.ProtocolVersion,
 		ex.Transport.HasMethod, ex.Transport.HasName, ex.Transport.HasProtocolVersion)
@@ -118,7 +120,9 @@ func (f *httpForwarder) Forward(ctx context.Context, ex *pipeline.Exchange, buff
 		ContentType: resp.Header.Get("Content-Type"),
 	}
 
-	if !buffer {
+	// Event streams must not be withheld for response hooks. Task recording
+	// wraps Stream in OnResponse instead of requiring a full body buffer.
+	if !buffer || isEventStream(out.ContentType) {
 		out.Stream = &cancelCloser{ReadCloser: resp.Body, cancel: cancel}
 		return out, nil
 	}
@@ -150,6 +154,10 @@ func (c *cancelCloser) Close() error {
 		c.cancel()
 	}
 	return err
+}
+
+func isEventStream(ct string) bool {
+	return strings.Contains(strings.ToLower(ct), "text/event-stream")
 }
 
 func isTimeout(err error) bool {

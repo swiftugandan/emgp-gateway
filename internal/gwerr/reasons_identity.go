@@ -9,6 +9,7 @@ const (
 	ReasonMissingToken      Reason = "missing_token"
 	ReasonInvalidToken      Reason = "invalid_token"
 	ReasonInsufficientScope Reason = "insufficient_scope"
+	ReasonPolicyUnavailable Reason = "policy_unavailable"
 )
 
 func quoteParam(s string) string {
@@ -73,5 +74,19 @@ func InsufficientScope(required []string, metadataURL string) *Error {
 		Hint:            "Request a token that includes the scopes listed in required_scopes.",
 		Data:            map[string]any{"required_scopes": required},
 		WWWAuthenticate: "Bearer " + strings.Join(parts, ", "),
+	}
+}
+
+// PolicyUnavailable is 503 / -32603 when the live policy source cannot be
+// loaded or evaluated. The request is denied before upstream.
+func PolicyUnavailable(err error) *Error {
+	return &Error{
+		HTTPStatus: http.StatusServiceUnavailable,
+		RPCCode:    RPCInternal,
+		Reason:     ReasonPolicyUnavailable,
+		Message:    "authorization policy is unavailable",
+		Hint:       "The policy source could not be loaded or evaluated. Restore servers[].policy.file, then retry.",
+		Retryable:  true,
+		Cause:      err,
 	}
 }

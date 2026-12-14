@@ -66,7 +66,7 @@ Every rejection is a `gwerr.Error` with `reason`, `hint`, `docs` and `retryable`
 |---|---|
 | `request_too_large`, `parse_error`, `invalid_request`, `internal_error`, `upstream_unavailable`, `upstream_timeout`, `upstream_response_too_large` | F0 |
 | `header_missing`, `header_mismatch`, `unsupported_protocol_version`, `batch_not_supported` | A |
-| `missing_token`, `invalid_token`, `insufficient_scope` | B |
+| `missing_token`, `invalid_token`, `insufficient_scope`, `policy_unavailable` | B |
 | `task_not_owned`, `cursor_not_owned`, `invalid_cursor`, `unsafe_resource_uri` | C |
 | `audit_unavailable` | D |
 

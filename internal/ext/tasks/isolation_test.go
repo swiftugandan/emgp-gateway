@@ -108,7 +108,7 @@ func TestGuardRecorderIsolationWithFakeAuthenticator(t *testing.T) {
 	fa := &testutil.FakeAuthenticator{Principal: alice()}
 	chain := testChain(t, fa, store, fwd, sink)
 
-	create := `{"jsonrpc":"2.0","id":"c","method":"tools/call","params":{"name":"async_task","arguments":{"mode":"owner-private"}}}`
+	create := taskCapableCall("async_task", `{"mode":"owner-private"}`)
 	rr := post(chain, create, "alice")
 	if rr.Code != http.StatusOK {
 		t.Fatalf("create %d %s", rr.Code, rr.Body.String())
@@ -188,14 +188,21 @@ func TestGuardDoesNotApplyToOtherMethods(t *testing.T) {
 		t.Fatal(h.Name())
 	}
 	if h.Applies(&pipeline.Exchange{Req: req}) || h.Applies(nil) {
-		t.Fatal("recorder must apply only to tools/call")
+		t.Fatal("recorder must apply only to task-capable tools/call")
 	}
-	call, err := mcp.ParseRequest([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"async_task"}}`))
+	plain, err := mcp.ParseRequest([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stream_sse"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Applies(&pipeline.Exchange{Req: plain}) {
+		t.Fatal("recorder must not buffer tools/call that did not advertise Tasks")
+	}
+	call, err := mcp.ParseRequest([]byte(taskCapableCall("async_task", `{"mode":"owner-private"}`)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !h.Applies(&pipeline.Exchange{Req: call}) {
-		t.Fatal("recorder should apply to tools/call")
+		t.Fatal("recorder should apply to task-capable tools/call")
 	}
 }
 
@@ -298,7 +305,7 @@ func TestTwoPrincipalsRace(t *testing.T) {
 	errCh := make(chan string, 8)
 	run := func(token string) {
 		defer wg.Done()
-		create := `{"jsonrpc":"2.0","id":"c","method":"tools/call","params":{"name":"async_task"}}`
+		create := taskCapableCall("async_task", `{}`)
 		rr := post(chain, create, token)
 		if rr.Code != http.StatusOK {
 			errCh <- "create " + token + " " + rr.Body.String()
@@ -333,6 +340,13 @@ func TestTwoPrincipalsRace(t *testing.T) {
 	for s := range errCh {
 		t.Error(s)
 	}
+}
+
+func taskCapableCall(name, args string) string {
+	if args == "" {
+		args = "{}"
+	}
+	return `{"jsonrpc":"2.0","id":"c","method":"tools/call","params":{"name":"` + name + `","arguments":` + args + `,"_meta":{"io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}}}}`
 }
 
 func denialShape(body string) string {

@@ -13,6 +13,14 @@
   "fixture": {
     "control_url": "http://127.0.0.1:8091/__control"
   },
+  "hooks": {
+    "audit_fail_command_env": "",
+    "audit_restore_command_env": "",
+    "config_reload_invalid_command_env": "",
+    "policy_unavailable_command_env": "",
+    "policy_restore_command_env": "",
+    "audit_on_failure": ""
+  },
   "expectations": {
     "server_info_name": "emgp-fixture",
     "require_server_info": true,
@@ -22,7 +30,8 @@
     "protected_tool": "protected_action",
     "expect_anonymous_protected_tool_denied": false,
     "allow_missing_protocol_header_legacy": false,
-    "maximum_request_bytes": 0
+    "maximum_request_bytes": 0,
+    "revocation_bound": ""
   },
   "run": {
     "include": [

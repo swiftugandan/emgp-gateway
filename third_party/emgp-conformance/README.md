@@ -42,8 +42,9 @@ The test fixture deliberately includes two Skills with the same `frontmatter.nam
 ## What is included
 
 - A single Go executable with `run`, `fixture`, `authority`, `list`, and `version` commands.
-- A deterministic mock MCP upstream implementing core protocol, Tasks, Skills, Events poll, and MCP Apps test paths.
-- A fixture control API exposing per-method and per-tool call counters. Negative tests use it to prove rejected requests did not reach the upstream.
+- A deterministic mock MCP upstream implementing core protocol, Tasks, Skills, Events poll, and MCP Apps test paths. The fixture tool `unsafe_write` records a side effect and drops the connection for ROUTE-02. `stream_sse` emits a deterministic SSE stream for CORE-07. `ssrf_redirect` issues HTTP 307 toward a loopback trap for ROUTE-01. `header_probe` advertises `x-mcp-header` `Region` for CORE-11.
+- A fixture control API exposing per-method and per-tool call counters, plus per-nonce side-effect counts, SSE cancellation/write counters, SSRF trap hits and selected inbound header observations. Negative tests use it to prove rejected requests did not reach the upstream, that a dropped non-idempotent call was not replayed, that client disconnect cancelled the upstream stream, that unapproved redirects were not followed, and that unapproved headers were not forwarded.
+- Optional harness hook executables for OBS-03 and OPS-01. See [docs/hooks.md](docs/hooks.md). Missing hooks are `SKIP`, never `PASS`.
 - JSON and JUnit XML reports. Reports contain no bearer tokens or request bodies.
 - A machine-readable test catalogue (`emgp-conformance list --json`) for CI and test orchestration.
 
@@ -72,7 +73,7 @@ Or use `make build test vet`; the build target creates `bin/` automatically.
 The fixture exposes:
 
 - `POST /mcp` — MCP endpoint.
-- `GET /__control/stats` — test-only method/tool invocation counters.
+- `GET /__control/stats` — test-only method/tool invocation counters, per-nonce side-effect counts, connection-drop count, SSE cancellation/write counters, SSRF trap hits and last-request header observations used by CORE-11.
 - `POST /__control/reset` — reset counters.
 
 The fixture is intentionally unauthenticated and binds to loopback by default. If a gateway runs in another network namespace, explicitly bind to an interface reachable from that isolated test network; do not publish it to the internet or connect it to production data.
@@ -201,6 +202,13 @@ The selected tests run sequentially. JSON and JUnit reports are written to the c
 | `expectations.expect_cross_principal_event_denied` | Enables EVENT-02 when true and two distinct tokens are present |
 | `expectations.allow_missing_protocol_header_legacy` | Skips CORE-14 when the route intentionally accepts compatible legacy clients |
 | `expectations.maximum_request_bytes` | Documented request limit for CORE-06; zero disables it |
+| `expectations.revocation_bound` | Declared revocation-latency duration for AUTHZ-06, for example `0s` or `2s`; empty skips the test |
+| `hooks.audit_on_failure` | Declared audit fail-safe mode for OBS-03: `fail_open` or `fail_closed` |
+| `hooks.audit_fail_command_env` | Env var naming an absolute executable that makes the audit sink fail |
+| `hooks.audit_restore_command_env` | Env var naming an absolute executable that restores the audit sink |
+| `hooks.config_reload_invalid_command_env` | Env var naming an absolute executable that triggers a reload of invalid configuration |
+| `hooks.policy_unavailable_command_env` | Env var naming an absolute executable that makes the policy engine unavailable |
+| `hooks.policy_restore_command_env` | Env var naming an absolute executable that restores the policy engine |
 | `run.include` / `run.exclude` | Test IDs to include or exclude |
 | `run.report_path` / `run.junit_path` | JSON and optional JUnit output paths |
 
@@ -215,7 +223,7 @@ Only `PASS` contributes to passing conformance evidence. A skipped or unimplemen
 
 ## Automated coverage in v0.3.0
 
-The catalogue now contains 51 tests: 15 automated, 22 conditional and 14 planned. Automation status is checked against registered runner handlers in CI.
+The catalogue now contains 51 tests: 19 automated, 26 conditional and 6 planned. Automation status is checked against registered runner handlers in CI.
 
 | Test | Status | Assertion |
 |---|---|---|
@@ -225,7 +233,9 @@ The catalogue now contains 51 tests: 15 automated, 22 conditional and 14 planned
 | CORE-04 | Automated | JSON-RPC ID, result discriminator and tool payload fidelity |
 | CORE-05 | Automated | `Mcp-Method` mismatch rejected before upstream execution |
 | CORE-06 | Conditional | Configured request-size boundary |
+| CORE-07 | Automated | SSE framing and heartbeat forwarding; first paced event is not withheld; client disconnect cancels upstream |
 | CORE-08 | Automated | MRTR input request and response preservation |
+| CORE-11 | Automated | `x-mcp-header` `Region` forwarded as `Mcp-Param-Region`; unapproved, hop-by-hop and session headers must not reach upstream; a disagreeing parameter header must not override the argument |
 | CORE-13 | Automated | `MCP-Protocol-Version` header/body mismatch rejected |
 | CORE-14 | Conditional | Missing protocol header rejected on a modern-only route |
 | CORE-15 | Automated | Missing `Mcp-Method` rejected |
@@ -233,6 +243,8 @@ The catalogue now contains 51 tests: 15 automated, 22 conditional and 14 planned
 | CORE-17 | Automated | `Mcp-Name` / tool-name mismatch rejected |
 | CORE-18 | Automated | `Mcp-Name` / resource-URI mismatch on `resources/read` rejected |
 | AUTHZ-01 | Conditional | Anonymous direct invocation of a protected tool denied |
+| AUTHZ-03 | Conditional | After a harness policy-engine fault, `tools/call` echo is denied and does not reach upstream |
+| AUTHZ-06 | Conditional | After RFC 7009 revoke at the test authority, the same token is denied within `expectations.revocation_bound` |
 | AUTHN-00 | Conditional | RFC 8414 OAuth metadata and separate IdP/authorization-server JWKS consistency |
 | AUTHN-08 | Conditional | RFC 9728 protected-resource metadata and authorization-server issuer binding |
 | AUTHN-01 | Conditional | Valid audience-bound token accepted; inbound bearer not passed through unchanged |
@@ -256,8 +268,12 @@ The catalogue now contains 51 tests: 15 automated, 22 conditional and 14 planned
 | APP-01 | Automated | Tool/UI association and UI resource content, MIME type and CSP metadata fidelity |
 | EVENT-01 | Automated | Events capability, descriptors, null-cursor bootstrap, bounded poll pages, cursor progression and payload fidelity |
 | EVENT-02 | Conditional | Cross-principal event cursor reuse denied before upstream history access |
+| ROUTE-01 | Automated | `ssrf_redirect` reaches the fixture; HTTP 307 toward the unapproved loopback trap is not followed |
+| ROUTE-02 | Automated | Non-idempotent `unsafe_write` reaches upstream once; the fixture drops the connection after the side effect and a replay fails the test |
+| OBS-03 | Conditional | After a harness audit-sink fault, client-visible success matches the declared `fail_open` or `fail_closed` mode |
+| OPS-01 | Conditional | After a harness invalid-config reload, last-known-good echo serving continues |
 
-Events push and webhook delivery, `private_key_jwt` client authentication, browser SSO/SAML, multi-tenant EMA trust, token revocation/introspection, signing-key rollover, Server Cards, advanced `subscriptions/listen`, cache isolation and operational fault injection remain planned or outside this release. The Events fixture advertises poll delivery only; it does not claim push or webhook support. Their absence is explicit; opaque forwarding alone does not qualify as extension conformance.
+Events push and webhook delivery, `private_key_jwt` client authentication, browser SSO/SAML, multi-tenant EMA trust, signing-key rollover, Server Cards, advanced `subscriptions/listen` and cache isolation remain planned or outside this release. Operational fault injection for OBS-03, OPS-01 and AUTHZ-03 uses harness-provided hook executables; AUTHZ-06 uses the test authority's RFC 7009/7662 endpoints. See [docs/hooks.md](docs/hooks.md). The Events fixture advertises poll delivery only; it does not claim push or webhook support. Their absence is explicit; opaque forwarding alone does not qualify as extension conformance.
 
 ## Important protocol details exercised
 
@@ -269,6 +285,7 @@ Events push and webhook delivery, `private_key_jwt` client authentication, brows
 6. A skill resource's content must match its published digest and byte size.
 7. MCP Apps HTML uses `text/html;profile=mcp-app`; the gateway preserves resource metadata, while the host renders and sandboxes it.
 8. Events poll cursors are opaque and must be preserved. EMGP additionally binds event-history access to the authenticated principal; the fixture advertises poll delivery only.
+9. Tool parameters annotated with `x-mcp-header` are mirrored as `Mcp-Param-{Name}`. Unapproved, hop-by-hop and gateway-owned session headers must not reach upstream, and a client parameter header must not override the corresponding argument.
 
 ## Verification
 
@@ -286,7 +303,7 @@ These checks validate the runner, fixture and reference shim. They do not certif
 - **JWT access tokens:** the gateway is tested as a resource-server enforcement point: issuer, resource audience, expiry, signing key and scope must be validated. The test only verifies that the inbound token is not forwarded unchanged; an independently audience-bound upstream token is not treated as a passthrough failure.
 - **Client Credentials:** tests use `client_secret_basic`; `private_key_jwt` and secret/key rotation remain unimplemented. The ext-auth repository landing page and the pinned specification path have carried inconsistent maturity labels, so this suite pins the `2026-07-28` document and tests its declared behavior rather than treating a repository summary label as definitive.
 - **EMA:** the test exercises the full server-side ID Token → ID-JAG → MCP access-token sequence. The IdP validates the ID Token issuer, signature, expiry, `aud` and multi-audience `azp` binding; the MCP authorization server validates the ID-JAG signature, `typ`, issuer, authorization-server audience, OAuth client binding, resource, subject, `jti`, `iat` and expiry. The suite does not perform browser SSO, SAML, external IdP administration, production policy evaluation or multi-tenant issuer/tenant trust. ID-JAG `jti` replay prevention is not yet implemented; presence and format are validated, but used IDs are not persisted as one-time assertions.
-- **Revocation:** the suite does not yet test introspection, revocation propagation or bounded access-token invalidation. A stateless JWT verifier cannot prove immediate revocation without an explicit revocation/introspection mechanism.
+- **Revocation:** AUTHZ-06 revokes a minted access token at the test authority (RFC 7009) and requires the gateway to deny it within `expectations.revocation_bound`, typically by consulting RFC 7662 introspection. A stateless JWT verifier that ignores revocation fails. ID-JAG replay prevention, `private_key_jwt` and JWKS rollover remain unimplemented.
 
 ## Extension-test boundaries
 
@@ -299,6 +316,8 @@ These checks validate the runner, fixture and reference shim. They do not certif
 ## Extending the suite
 
 New checks should be isolated black-box test functions and added to `internal/suite/catalog.go`. Every test should identify its profile requirement, fixture prerequisites, expected external behaviour, negative side-effect assertion and evidence. Never turn a planned test into a pass merely because the relevant MCP method is forwarded.
+
+Faults that cannot be produced over the MCP endpoint use the hook adapter in [docs/hooks.md](docs/hooks.md): the harness names environment variables that hold absolute paths of executables. Interpretations of ROUTE-02, OBS-03, OPS-01, AUTHZ-03, AUTHZ-06, CORE-11, CORE-07 and ROUTE-01 that are not settled in EMGP 0.3.0 are recorded in PROFILE-GAPS as draft, non-normative text.
 
 ## References
 

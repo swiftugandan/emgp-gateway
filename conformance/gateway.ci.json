@@ -12,7 +12,13 @@
     "accepted_algs": ["RS256", "ES256"],
     "require_typ": "at+jwt",
     "clock_skew": "60s",
-    "jwks_min_refresh": "30s"
+    "jwks_min_refresh": "30s",
+    "revocation": {
+      "introspection_url": "http://127.0.0.1:8092/as/introspect",
+      "bound": "2s",
+      "client_id": "emgp-resource-server-client",
+      "client_secret_env": "EMGP_AUTH_CLIENT_SECRET"
+    }
   },
   "servers": [
     {

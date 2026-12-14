@@ -1,15 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Executable ROUTE-02: fixture tool `unsafe_write` applies a side effect and drops the connection; the gateway must not replay that non-idempotent call.
+- Conditional OBS-03 and OPS-01 using harness-provided hook executables (audit sink fail/restore, invalid config reload). Missing hooks are `SKIP`, never `PASS`.
+- Executable CORE-11: fixture tool `header_probe` advertises `x-mcp-header` `Region`; unapproved, hop-by-hop and session headers must not reach upstream, and a disagreeing `Mcp-Param-Region` must not override the argument.
+- Conditional AUTHZ-03 using harness-provided policy-unavailable/restore executables. Denied requests must not reach the upstream fixture.
+- Conditional AUTHZ-06: the test authority exposes RFC 7009 revocation and RFC 7662 introspection; a revoked access token must be denied within `expectations.revocation_bound`.
+- Executable CORE-07: fixture tool `stream_sse` emits a deterministic SSE stream; the runner checks framing, heartbeat forwarding, cancellation propagation and write backpressure.
+- Executable ROUTE-01: fixture tool `ssrf_redirect` issues HTTP 307 toward a loopback trap; encoded Location values must not produce trap hits.
+- Adapter documentation in `docs/hooks.md` and draft, non-normative interpretations in PROFILE-GAPS (G-11 through G-18).
+
+### Changed
+- Catalogue automation for the 51 existing IDs is now 19 automated, 26 conditional and 6 planned. No IDs were added or removed.
+
 ## 0.3.0 — 2026-12-06
 
 ### Added
 - Loopback-only OAuth test authority with distinct enterprise IdP and MCP authorization-server issuers, RSA signing keys and independent OAuth client registrations.
 - RFC 8414 OAuth Authorization Server Metadata endpoints using the required well-known-path insertion before issuer paths, plus JWKS endpoints for both issuers.
+- RFC 9728 protected-resource metadata verification that the advertised resource URI and trusted authorization-server issuer match the configured values.
 - OAuth Client Credentials token endpoint using `client_secret_basic`, resource indicators and RS256 JWT access tokens (`typ=at+jwt`).
 - Complete EMA server-side flow: an ID Token is exchanged at the enterprise IdP using RFC 8693 for an `oauth-id-jag+jwt`, then the ID-JAG is exchanged at the MCP authorization server using the RFC 7523 JWT bearer grant.
-- ID-JAG validation for signature/key, issuer, authorization-server audience, authenticated-client binding, resource binding, subject and expiry.
+- ID-JAG validation for signature/key, `typ`, issuer, authorization-server audience, authenticated-client binding, resource binding, subject, `jti`, `iat` and expiry.
 - Test-token minting for expired, wrong-issuer, wrong-audience, insufficient-scope, invalid-signature and unknown-`kid` negative cases; ID Token validation includes multi-audience `azp` checks.
-- Authentication tests for RFC 8414 metadata and distinct JWKS, valid access tokens, token rejection before upstream execution, Client Credentials, and the complete ID Token → ID-JAG → access-token EMA flow.
+- Authentication tests for RFC 8414 metadata and distinct JWKS, RFC 9728 resource metadata, valid access tokens, token rejection before upstream execution, Client Credentials, and the complete ID Token → ID-JAG → access-token EMA flow.
 - A token-fingerprint assertion proving the gateway does not forward the inbound client bearer token unchanged to the upstream MCP server.
 - End-to-end reference-gateway integration covering 16 authentication and authorization cases, using distinct IdP and MCP authorization-server client credentials.
 
